@@ -217,8 +217,9 @@ summary:hover { color: var(--text); }
 .done .tick::before { content: ""; width: 6px; height: 10px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .drawer > .hint { padding: 14px 20px; border-top: 1px solid var(--line); font-size: 13px; }
 
-/* Stays at the bottom of the window while the page scrolls. */
-footer { position: sticky; bottom: 0; z-index: 2; margin: auto -32px 0; padding: 7px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; background: var(--bg); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.4; }
+/* At the end of the page, or the bottom of the window if the page is short. */
+footer { margin-top: auto; padding-bottom: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+footer p:first-child { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 main { padding-bottom: 32px; }
 .toast { position: fixed; z-index: 6; left: 50%; bottom: 60px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100vw - 32px); background: var(--text); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 10px; }
 .toast button { background: none; border-color: currentColor; }
@@ -269,7 +270,7 @@ dialog .hint { margin: 2px 0 8px; }
   #tabs h2 { display: none; }
   .tab { flex: none; }
   .page { padding: 20px 16px 0; }
-  footer { margin-inline: -16px; padding: 5px 16px; font-size: 10px; }
+  footer { font-size: 10px; }
   .toast { bottom: 76px; }
 }
 @media (max-width: 560px) {
@@ -282,7 +283,6 @@ dialog .hint { margin: 2px 0 8px; }
   .filters select { flex: 1; }
   .step-where { flex-basis: 100%; order: 5; }
   .step-count { margin-left: auto; }
-  footer { position: static; }
   .toast { bottom: 16px; }
   .segments { width: 100%; }
   .segments button { flex: 1; }
