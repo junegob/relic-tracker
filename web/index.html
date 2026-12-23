@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<title>Relic Tracker</title>
+<link rel="icon" href="icons/16064.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Relic Tracker</h1>
+  <div class="actions">
+    <button id="plugin-button" class="quiet"><span class="dot" id="plugin-dot"></span><span id="plugin-label">Connect plugin</span></button>
+    <button id="import-button" class="quiet">Import</button>
+    <button id="export-button" class="quiet">Export</button>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<p id="notice" class="notice" role="alert" hidden><span id="notice-text"></span> <button id="notice-action" class="quiet" hidden></button></p>
+<nav id="tabs" class="tabs" aria-label="Relic series"></nav>
+<main id="main"></main>
+<footer>
+  <p>Unofficial fan project, not affiliated with or endorsed by Square Enix. FINAL FANTASY XIV © SQUARE ENIX. Data from <a href="https://v2.xivapi.com">XIVAPI</a> and <a href="https://ffxivcollect.com">FFXIV Collect</a>.</p>
+  <p>Your progress is stored only in this browser. <a href="https://github.com/junegob/relic-tracker">Source code</a></p>
+</footer>
+<div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
+
+<dialog id="plugin-dialog" aria-labelledby="plugin-title">
+  <h2 id="plugin-title">Game plugin</h2>
+  <p id="plugin-status"></p>
+  <p class="hint">Not installed yet? See the <a href="https://github.com/junegob/relic-tracker-plugin#install">plugin instructions</a>.</p>
+  <form id="pair-form">
+    <label for="pair-code">Pairing code</label>
+    <p class="hint">In game, type <code>/relictracker</code> and press “Copy pairing code”.</p>
+    <div class="row"><input id="pair-code" autocomplete="off" spellcheck="false" placeholder="37984:…"><button>Connect</button></div>
+  </form>
+  <form id="paste-form">
+    <label for="paste-data">Playing on another computer?</label>
+    <p class="hint">Press “Copy sync data” in the plugin and paste the result here.</p>
+    <div class="row"><input id="paste-data" autocomplete="off" spellcheck="false"><button>Apply</button></div>
+  </form>
+  <p id="dialog-error" class="error" role="alert"></p>
+  <div class="dialog-end"><button id="disconnect" class="quiet" hidden>Disconnect</button><button id="close-dialog" class="quiet">Close</button></div>
+</dialog>
+<noscript>This page needs JavaScript.</noscript>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

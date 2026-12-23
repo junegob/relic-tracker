@@ -1,0 +1,35 @@
+# Relic Tracker
+
+A web page that tracks FINAL FANTASY XIV relic weapons and the materials you still need.
+
+**Open it at https://junegob.github.io/relic-tracker/**
+
+It covers Padjali, Anima, Eureka, Resistance, Manderville and Phantom weapons. There are no accounts. Progress is saved in your browser only, so use **Export** for a backup and **Import** to restore it or move it to another browser.
+
+Click a stage to complete it and everything before it. Click a completed stage to reopen it and everything after it.
+
+The optional [game plugin](https://github.com/junegob/relic-tracker-plugin) keeps the page up to date while you play.
+
+## Syncing
+
+- Syncing only adds completed stages and never removes any. If you reopen a stage by hand that the game says is done, the next change in game completes it again.
+- Material counts are replaced by the in-game numbers.
+- The tracker belongs to the first character that syncs. Another character's data is ignored until you choose to switch.
+
+## Development
+
+There is no build step. Open `web/index.html` in a browser, or serve the `web` folder.
+
+Run the tests:
+
+    node --test tests/*.test.js
+
+Stages, costs and weapons are in `web/data.js`. To change them, edit `SERIES` in `tools/build_data.py` and run it, then copy the new `data.js` to the plugin repository.
+
+    python3 tools/build_data.py
+
+## License
+
+The code is licensed under [AGPL-3.0](LICENSE). This does not cover the images in `web/icons` or the game's names and text, which are © SQUARE ENIX and used here non-commercially.
+
+This is an unofficial fan project, not affiliated with or endorsed by Square Enix. Item data comes from [XIVAPI](https://v2.xivapi.com) and [FFXIV Collect](https://ffxivcollect.com).
