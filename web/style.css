@@ -24,7 +24,8 @@ input { background: var(--bg); border: 1px solid var(--line); border-radius: 6px
 
 .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 8px; }
+#plugin-button { display: inline-flex; align-items: center; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 8px; }
 .dot.on { background: var(--done); }
 .dot.bad { background: var(--bad); }
 .notice { background: var(--panel); border: 1px solid var(--need); border-radius: 6px; padding: 10px 14px; }
@@ -43,22 +44,24 @@ progress::-moz-progress-bar { background: var(--done); }
 
 .grid-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 table { border-collapse: collapse; }
-.grid { width: 100%; }
+.grid { width: 100%; min-width: calc(104px + var(--stages) * var(--stage-width)); table-layout: fixed; }
 .grid th, .grid td { padding: 3px; text-align: center; font-weight: normal; }
-.grid thead th { padding: 8px 6px 2px; vertical-align: bottom; }
+.grid thead th { padding: 8px 2px 2px; vertical-align: bottom; }
 .grid .stage { display: block; font-weight: 600; font-size: 13px; line-height: 1.25; }
-.grid .count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.grid .count { display: block; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .grid .zones th { font-size: 13px; color: var(--muted); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 5px; }
 .grid .costs > * { vertical-align: top; padding: 4px 4px 10px; border-bottom: 1px solid var(--line); }
-.grid .job { position: sticky; left: 0; z-index: 1; background: var(--panel); padding: 3px 14px 3px 12px; text-align: left; white-space: nowrap; }
-.grid .costs .job { color: var(--muted); font-size: 13px; padding-top: 6px; }
+.grid .job, .grid .zones td { width: 104px; }
+.grid .job { position: sticky; left: 0; z-index: 1; background: var(--panel); padding-left: 12px; padding-right: 8px; text-align: left; white-space: nowrap; }
 .grid tbody .job { font-weight: 600; }
 .grid tbody .job > * { vertical-align: middle; }
 .grid tbody .job img { margin-right: 8px; }
 .grid tbody tr:first-child > * { padding-top: 10px; }
 .grid tbody tr:last-child > * { padding-bottom: 10px; }
-.cost-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; max-width: 150px; margin: auto; }
-.cost { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* One shared number column per list keeps stacked icons in line. */
+.cost-list { display: grid; grid-template-columns: max-content; justify-content: center; gap: 2px 6px; }
+.cost-list.wide { grid-template-columns: repeat(2, max-content); }
+.cost { display: flex; align-items: center; gap: 3px; height: 20px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cost img { border-radius: 3px; }
 .cell { display: block; width: 100%; min-width: 50px; height: 28px; padding: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; color: transparent; }
 .cell:hover { border-color: var(--done); }

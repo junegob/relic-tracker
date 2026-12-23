@@ -97,12 +97,12 @@
       });
       head.append(row);
     }
-    head.append(el("tr", {}, el("th", { scope: "col", className: "job" }, "Job"), ...series.stages.map((s, i) =>
+    head.append(el("tr", {}, el("th", { scope: "col", className: "job" }, el("span", { className: "count" }, "Job")), ...series.stages.map((s, i) =>
       el("th", { scope: "col" }, el("span", { className: "stage" }, s.name),
         el("span", { className: "count" }, `${Core.stageCount(state, series, i)}/${series.jobs.length}`)))));
-    head.append(el("tr", { className: "costs" }, el("th", { scope: "row", className: "job" }, "Cost"), ...series.stages.map((s) =>
-      el("td", {}, el("div", { className: "cost-list" }, ...Object.entries(s.cost).map(([id, n]) =>
-        el("span", { className: "cost", title: `${n} × ${DATA.materials[id]}` }, icon(id, 20, DATA.materials[id]), String(n))))))));
+    head.append(el("tr", { className: "costs" }, el("th", { scope: "row", className: "job" }, el("span", { className: "cost" }, "Cost")), ...series.stages.map((s) =>
+      el("td", {}, el("div", { className: "cost-list" + (Object.keys(s.cost).length > 2 ? " wide" : "") }, ...Object.entries(s.cost).map(([id, n]) =>
+        el("span", { className: "cost", title: `${n} × ${DATA.materials[id]}` }, icon(id, 20, DATA.materials[id]), el("span", {}, String(n)))))))));
 
     const body = el("tbody", {}, ...series.jobs.map((job) => {
       const n = Core.done(state, series, job);
@@ -121,7 +121,7 @@
           return el("td", {}, b);
         }));
     }));
-    return el("div", { className: "grid-wrap", tabIndex: 0, role: "region", "aria-label": `${series.name} weapons` }, el("table", { className: "grid" }, head, body));
+    return el("div", { className: "grid-wrap", tabIndex: 0, role: "region", "aria-label": `${series.name} weapons` }, el("table", { className: "grid", style: `--stages: ${series.stages.length}; --stage-width: ${series.stages.length > 10 ? 74 : 120}px` }, head, body));
   }
 
   function renderMaterials(series) {
