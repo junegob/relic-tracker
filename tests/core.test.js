@@ -87,6 +87,26 @@ test("a backup survives a round trip, bad input is rejected or clamped", () => {
   assert.deepEqual([odd.progress.anima.PLD, odd.progress.anima.WAR, odd.progress.anima.NIN, odd.progress.anima.FOO, odd.owned], [8, 0, 0, undefined, {}]);
 });
 
+test("a share link survives a round trip without the character name", () => {
+  const s = { ...sheet(), character: "A B@Moogle" }, link = Core.toShare(s, DATA);
+  assert.match(link, /^[0-9a-z.-]+$/);
+  assert.ok(link.length < 1000, `${link.length} characters`);
+  assert.deepEqual(Core.parseShare(link, DATA), { ...s, character: null });
+  assert.equal(Core.done(Core.parseShare(Core.toShare(Core.emptyState(), DATA), DATA), S.anima, "PLD"), 0);
+  for (let n = 0; n < link.length; n++) assert.throws(() => Core.parseShare(link.slice(0, n), DATA));
+  const odd = Core.parseShare("1.anima-z!.foo-1.m-1-5-zz.end", DATA);
+  assert.deepEqual([odd.progress.anima.PLD, odd.progress.anima.WAR, odd.owned], [8, 0, {}]);
+});
+
+test("share links have room for every job and stage", () => {
+  // Changing the order of existing jobs would break links people already shared.
+  assert.equal(Core.SHARE_JOBS.slice(0, 22).join(" "), "PLD WAR NIN SMN DRG WHM SCH MNK BRD BLM MCH DRK AST RDM SAM GNB DNC SGE RPR PCT VPR BLU");
+  for (const s of DATA.series) {
+    assert.ok(s.stages.length < 36 && s.id !== "m" && /^[a-z]+$/.test(s.id), s.id);
+    for (const j of s.jobs) assert.ok(Core.SHARE_JOBS.includes(j), j);
+  }
+});
+
 test("sync marks earlier stages, never lowers progress, replaces material counts", () => {
   const s = sheet();
   const r = Core.applySync(s, sync({ weapons: [S.eureka.stages[12].weapons.PLD.id, S.eureka.stages[0].weapons.WAR.id], materials: { [id("Raw Emotion")]: 7 } }), DATA);

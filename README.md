@@ -6,6 +6,12 @@ A web page that tracks FINAL FANTASY XIV relic weapons, their achievements and t
 
 It covers every relic weapon series from Zodiac to Phantom, plus deep dungeon, Ultimate, Figmental, Exquisite and GARO weapons. There are no accounts. Progress is saved in your browser only, so use **Export** for a backup and **Import** to restore it or move it to another browser.
 
+**Share** makes a link that shows your current progress to anyone who opens it. The link holds the progress itself, nothing is uploaded, and it does not change afterwards: make a new one to share an update. It leaves out your character name.
+
+**Save image** downloads a picture of all your weapons, one row per series and one column per job.
+
+The page follows your system's light or dark colours until you pick one with the button in the sidebar.
+
 **By step** follows the questline one step at a time for all jobs. You can complete a whole step at once, or only for the jobs you filtered. **By job** shows each weapon with its next step and cost. The button is highlighted when you own the materials.
 
 A gold trophy marks everything that gives an achievement. It is filled in once you have earned it.

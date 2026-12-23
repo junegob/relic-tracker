@@ -7,6 +7,7 @@
 <title>Relic Tracker</title>
 <link rel="icon" href="icons/16064.webp">
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body>
 <header class="side">
@@ -14,8 +15,11 @@
   <nav id="tabs" aria-label="Relic series"></nav>
   <div class="tools">
     <button id="plugin-button"><span class="dot" id="plugin-dot"></span><span id="plugin-label">Connect plugin</span></button>
+    <button id="share-button">Share</button>
+    <button id="image-button">Save image</button>
     <button id="import-button">Import</button>
     <button id="export-button">Export</button>
+    <button id="theme-button">Dark mode</button>
     <input type="file" id="import-file" accept=".json,application/json" hidden>
   </div>
 </header>
@@ -55,6 +59,14 @@
   </form>
   <p id="dialog-error" class="error" role="alert"></p>
   <div class="dialog-end"><button id="disconnect" hidden>Disconnect</button><button id="close-dialog">Close</button></div>
+</dialog>
+<dialog id="share-dialog" aria-labelledby="share-title">
+  <h2 id="share-title">Share your progress</h2>
+  <p>Anyone with this link can see your progress, but not change it.</p>
+  <p class="hint">The link is a snapshot of right now, so make a new one after you get further. It contains your weapons and material counts, not your character name.</p>
+  <div class="row"><input id="share-link" readonly aria-label="Share link"><button id="copy-link" class="primary">Copy link</button></div>
+  <p id="share-status" class="hint" role="status"></p>
+  <div class="dialog-end"><button id="close-share">Close</button></div>
 </dialog>
 <noscript>This page needs JavaScript.</noscript>
 <script src="data.js"></script>

@@ -35,6 +35,7 @@ a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 1px solid var(--line); background: var(--raised); border-radius: 8px; padding: 7px 12px; white-space: nowrap; }
 button:hover { border-color: var(--edge); }
+button:disabled { cursor: default; color: inherit; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.primary:hover { filter: brightness(1.08); }
 input { min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
@@ -60,6 +61,7 @@ h1 { font: 400 23px/1.2 Marcellus, Georgia, serif; padding: 0 10px; }
 .tab-done { width: 6px; height: 11px; margin: -3px 4px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .tools { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #plugin-button { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; }
+#theme-button, #share-button[hidden] + #image-button { grid-column: 1 / -1; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 8px; }
 .dot.on { background: var(--text); }
 .dot.bad { background: var(--bad); }
@@ -243,7 +245,7 @@ dialog .hint { margin: 2px 0 8px; }
   body { display: block; }
   .side { position: static; height: auto; display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 14px 16px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
   h1 { padding: 0; align-self: center; }
-  .tools { margin: 0; display: flex; justify-content: flex-end; }
+  .tools { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; }
   #tabs { grid-column: 1 / -1; grid-row: 2; display: flex; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
   #tabs h2 { display: none; }
   .tab { flex: none; }
@@ -256,7 +258,7 @@ dialog .hint { margin: 2px 0 8px; }
   .side { grid-template-columns: 1fr; }
   .tools { grid-row: 2; justify-content: stretch; }
   .tools button { flex: 1; padding: 7px 8px; font-size: 14px; }
-  #plugin-button { flex: 2; }
+  #plugin-button { flex: 1 0 100%; }
   #tabs { grid-row: 3; }
   #search { flex-basis: 100%; max-width: none; }
   .filters select { flex: 1; border-color: var(--line); }

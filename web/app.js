@@ -30,9 +30,16 @@
       return Core.emptyState();
     }
   }
-  let state = loadState();
+  // A share link shows someone else's progress. It is read only and never touches what is saved here.
+  const SHARE_PREFIX = "#share=";
+  let shared = null;
+  if (location.hash.startsWith(SHARE_PREFIX)) {
+    try { shared = Core.parseShare(location.hash.slice(SHARE_PREFIX.length), DATA); } catch (err) { storageProblem = `${err.message} This is your own tracker.`; }
+  }
+  addEventListener("hashchange", () => location.reload());
+  let state = shared ?? loadState();
   let tab = null;
-  try { tab = localStorage.getItem(TAB_KEY); } catch { /* storage is optional here */ }
+  try { if (!shared) tab = localStorage.getItem(TAB_KEY); } catch { /* storage is optional here */ }
   // A page is one relic series, or several small collections shown together.
   const PAGES = DATA.pages.map((p) => ({ ...p, series: p.series.map((id) => DATA.series.find((s) => s.id === id)) }));
   function pageProgress(page) {
@@ -46,12 +53,13 @@
   }
 
   function setState(next) {
+    if (shared) return;
     state = next;
     try { localStorage.setItem(STATE_KEY, JSON.stringify(Core.toBackup(state))); } catch { showNotice("Could not save to this browser. Export a backup before closing the page."); }
     render();
   }
   // Another tab changed the data.
-  addEventListener("storage", (e) => { if (e.key === STATE_KEY) { state = loadState(); render(); } });
+  addEventListener("storage", (e) => { if (e.key === STATE_KEY && !shared) { state = loadState(); render(); } });
 
   // ---- messages ----
   function showNotice(text, actionLabel, action) {
@@ -167,7 +175,7 @@
     if (page.id === tab) b.setAttribute("aria-current", "page");
     b.onclick = () => {
       tab = page.id; openJob = null;
-      try { localStorage.setItem(TAB_KEY, tab); } catch { /* optional */ }
+      try { if (!shared) localStorage.setItem(TAB_KEY, tab); } catch { /* optional */ }
       render();
       scrollTo(0, 0);
       document.querySelector(".tab[aria-current]").scrollIntoView({ block: "nearest", inline: "center" });
@@ -320,7 +328,7 @@
     const price = costs(stage, false);
     if (page.collection && i > 0) price.push(`and the ${s.stages[i - 1].name} weapon`);
     const open = matching.filter((j) => Core.done(state, s, j) <= i);
-    const bulk = open.length > 0 && keyed(el("button", { className: "bulk" },
+    const bulk = !shared && open.length > 0 && keyed(el("button", { className: "bulk" },
       matching.length < s.jobs.length ? `Complete ${plural(open.length, "matching weapon")}` : open.length === s.jobs.length ? "Complete for all jobs" : `Complete the remaining ${open.length}`), "bulk-" + key);
     if (bulk) bulk.onclick = () => {
       const before = state;
@@ -347,6 +355,7 @@
         behind > 0 && el("span", { className: "behind" }, `${plural(behind, "step")} behind`)),
       el("span", { className: "tick" })), `${s.id}-${job}-${i}`);
     b.setAttribute("aria-pressed", String(n > i));
+    b.disabled = !!shared;
     b.onclick = () => setStage(s, job, i);
     return el("li", { className: "card" + (n > i ? " done" : tileStatus(s, job, i) === "ready" ? " ready" : "") }, b);
   }
@@ -368,10 +377,10 @@
     };
     const card = el("li", { className: "card" + (openJob === job ? " selected" : "") }, open);
     if (next) {
-      const mark = keyed(el("button", { className: Core.canAfford(state, next) ? "primary" : "", "aria-label": `Mark ${next.weapons[job].name} done` }, "Mark done"), `mark-${job}`);
-      mark.onclick = () => setStage(series, job, n);
+      const mark = !shared && keyed(el("button", { className: Core.canAfford(state, next) ? "primary" : "", "aria-label": `Mark ${next.weapons[job].name} done` }, "Mark done"), `mark-${job}`);
+      if (mark) mark.onclick = () => setStage(series, job, n);
       card.append(track(series, n), el("div", { className: "next" },
-        el("div", {}, el("span", { className: "next-name" }, "Next: ", el("b", {}, next.name), trophyFor(series, n, job)), el("div", { className: "cost-list" }, ...(Object.keys(next.cost).length ? costs(next) : ["No materials"]))), mark));
+        el("div", {}, el("span", { className: "next-name" }, "Next: ", el("b", {}, next.name), trophyFor(series, n, job)), el("div", { className: "cost-list" }, ...(Object.keys(next.cost).length ? costs(next) : ["No materials"]))), ...(mark ? [mark] : [])));
     }
     return card;
   }
@@ -396,10 +405,11 @@
             i >= n && el("span", { className: "cost-list" }, ...costs(s))),
           el("span", { className: "tick" })), `${series.id}-${job}-${i}`);
         b.setAttribute("aria-pressed", String(i < n));
+        b.disabled = !!shared;
         b.onclick = () => setStage(series, job, i);
         return el("li", {}, b);
       })),
-      el("p", { className: "hint" }, "Selecting a step also completes the ones before it. Selecting a done step reopens it and the ones after it."));
+      ...(shared ? [] : [el("p", { className: "hint" }, "Selecting a step also completes the ones before it. Selecting a done step reopens it and the ones after it.")]));
   }
   function closeDrawer() {
     const job = openJob;
@@ -414,7 +424,7 @@
     const rows = oneStep ? Core.stepMaterials(state, page.series[0], current) : page.series.flatMap((s) => Core.materials(state, s)), missing = rows.filter((r) => r.missing), covered = rows.filter((r) => !r.missing);
     const row = (r) => {
       const name = DATA.materials[r.id];
-      const input = keyed(el("input", { type: "number", min: 0, max: 999999, value: r.owned, "aria-label": `${name} owned` }), "mat-" + r.id);
+      const input = keyed(el("input", { type: "number", min: 0, max: 999999, value: r.owned, readOnly: !!shared, "aria-label": `${name} owned` }), "mat-" + r.id);
       input.onchange = () => setState({ ...state, owned: { ...state.owned, [r.id]: Core.wholeNumber(input.value) } });
       return el("li", { className: "material" }, icon(r.id, 36),
         el("div", { className: "material-name" }, name),
@@ -439,12 +449,13 @@
   }
 
   // ---- import and export ----
-  $("export-button").onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(Core.toBackup(state), null, 2)], { type: "application/json" }));
+  function download(blob, extension) {
+    const url = URL.createObjectURL(blob);
     const now = new Date(), pad = (n) => String(n).padStart(2, "0");
-    el("a", { href: url, download: `relic-tracker-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json` }).click();
+    el("a", { href: url, download: `relic-tracker-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.${extension}` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-  };
+  }
+  $("export-button").onclick = () => download(new Blob([JSON.stringify(Core.toBackup(state), null, 2)], { type: "application/json" }), "json");
   $("import-button").onclick = () => $("import-file").click();
   $("import-file").onchange = async (e) => {
     const file = e.target.files[0];
@@ -460,6 +471,108 @@
       toast("Backup imported. It replaced your previous progress.", before);
     } catch (err) { showNotice(`Import failed. ${err.message}`); }
   };
+
+  // ---- image ----
+  // One row per series and one column per job. Each cell is the job's current weapon over its progress.
+  async function drawImage() {
+    const PAD = 32, LABEL = 240, CELL = 48, ROW = 56, ART = 40, HEAD = 128, GROUP = 34, FOOT = 48, SCALE = 2;
+    const groups = [...new Set(PAGES.map((p) => p.group))].map((name) => ({ name, rows: PAGES.filter((p) => p.group === name).flatMap((p) => p.series.map((series) => ({ series, page: p.id }))) }));
+    const rows = groups.flatMap((g) => g.rows);
+    const width = PAD * 2 + LABEL + JOBS.length * CELL, height = HEAD + groups.length * GROUP + rows.length * ROW + FOOT;
+
+    // The style sheet owns the colours, so let the browser work them out for the current theme.
+    const probe = el("span", { hidden: true });
+    document.body.append(probe);
+    const colour = (name, page = "") => { probe.dataset.page = page; probe.style.color = `var(--${name})`; return getComputedStyle(probe).color; };
+    const [bg, text, muted, line, gold] = ["bg", "text", "muted", "line", "gold"].map((name) => colour(name));
+    const accents = Object.fromEntries(PAGES.map((p) => [p.id, colour("accent", p.id)]));
+    probe.remove();
+
+    const weaponIcon = (s, job) => `weapons/${s.stages[Math.max(0, Core.done(state, s, job) - 1)].weapons[job].icon}`;
+    const names = new Set([...JOBS.map((j) => j.id), ...rows.flatMap(({ series }) => series.jobs.map((j) => weaponIcon(series, j)))]);
+    const images = new Map(await Promise.all([...names].map(async (name) => {
+      const image = icon(name, ART);
+      await image.decode();
+      return [name, image];
+    })));
+    const sans = getComputedStyle(document.body).fontFamily, serif = "Marcellus, Georgia, serif";
+    await document.fonts.load(`32px ${serif}`);
+
+    const canvas = el("canvas", { width: width * SCALE, height: height * SCALE }), ctx = canvas.getContext("2d");
+    ctx.scale(SCALE, SCALE);
+    const write = (string, x, y, font, fill, align = "left", maxWidth = undefined) => { ctx.font = font; ctx.fillStyle = fill; ctx.textAlign = align; ctx.fillText(string, x, y, maxWidth); };
+    const box = (x, y, w, h, r, fill) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); if (fill) { ctx.fillStyle = fill; ctx.fill(); } };
+    const column = (i) => PAD + LABEL + i * CELL + (CELL - ART) / 2;
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+    write("Relic Tracker", PAD, 58, `32px ${serif}`, text);
+    const achievements = rows.flatMap(({ series }) => series.stages.flatMap((stage, i) => stage.needsArmour ? [] : Core.stepAchievements(state, series, i)));
+    write(`${number(achievements.filter((a) => a.earned).length)}/${plural(achievements.length, "achievement")}`, width - PAD, 46, `600 16px ${sans}`, gold, "right");
+    write(new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), width - PAD, 68, `14px ${sans}`, muted, "right");
+    JOBS.forEach((job, i) => {
+      ctx.drawImage(images.get(job.id), column(i) + 8, 86, 24, 24);
+      write(job.id, column(i) + ART / 2, 125, `600 11px ${sans}`, muted, "center");
+    });
+
+    let y = HEAD;
+    for (const group of groups) {
+      write(group.name, PAD, y + 23, `500 13px ${sans}`, muted);
+      y += GROUP;
+      for (const { series, page } of group.rows) {
+        const p = Core.seriesProgress(state, series);
+        write(series.name, PAD, y + 20, `600 15px ${sans}`, text, "left", LABEL - 8);
+        write(p.ratio === 1 ? "Complete" : `${Math.floor(p.ratio * 100)}%`, PAD, y + 38, `13px ${sans}`, p.ratio === 1 ? accents[page] : muted);
+        JOBS.forEach((job, i) => {
+          if (!series.jobs.includes(job.id)) return;
+          const x = column(i), n = Core.done(state, series, job.id);
+          ctx.save();
+          box(x, y, ART, ART, 7);
+          ctx.clip();
+          ctx.globalAlpha = n ? 1 : 0.15;
+          ctx.drawImage(images.get(weaponIcon(series, job.id)), x, y, ART, ART);
+          ctx.restore();
+          box(x, y + ART + 4, ART, 4, 2, line);
+          if (n) box(x, y + ART + 4, ART * n / series.stages.length, 4, 2, accents[page]);
+        });
+        y += ROW;
+      }
+    }
+    write("junegob.eu/relic-tracker", PAD, height - 20, `12px ${sans}`, muted);
+    write("FINAL FANTASY XIV © SQUARE ENIX", width - PAD, height - 20, `12px ${sans}`, muted, "right");
+    return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The browser returned no image.")), "image/png"));
+  }
+  $("image-button").onclick = async () => {
+    $("image-button").disabled = true;
+    try {
+      download(await drawImage(), "png");
+      toast("Image saved to your downloads.");
+    } catch (err) {
+      // Browsers do not let a page opened from disk read its own pictures back.
+      toast(location.protocol === "file:" ? "Saving an image does not work when the page is opened from disk. Use the website instead." : `Could not make the image. ${err.message}`);
+    }
+    $("image-button").disabled = false;
+  };
+
+  // ---- sharing ----
+  $("share-button").onclick = () => {
+    // A copy opened from disk has no address that others can reach.
+    const base = location.protocol === "file:" ? "https://junegob.eu/relic-tracker/" : location.origin + location.pathname;
+    $("share-link").value = base + SHARE_PREFIX + Core.toShare(state, DATA);
+    $("share-status").textContent = "";
+    $("share-dialog").showModal();
+    $("share-link").select();
+  };
+  $("copy-link").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("share-link").value);
+      $("share-status").textContent = "Copied.";
+    } catch {
+      $("share-link").select();
+      $("share-status").textContent = "Your browser blocked copying. The link is selected, so copy it with the keyboard.";
+    }
+  };
+  $("close-share").onclick = () => $("share-dialog").close();
 
   // ---- plugin ----
   let pairing = null, lastRevision = null, timer = null, connected = false;
@@ -525,7 +638,7 @@
     clearTimeout(timer);
     timer = setTimeout(poll, POLL_MS);
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !shared) poll(); });
 
   $("plugin-button").onclick = () => { $("dialog-error").textContent = ""; $("plugin-dialog").showModal(); };
   $("close-dialog").onclick = () => $("plugin-dialog").close();
@@ -556,6 +669,11 @@
   };
 
   render();
-  showNotice(storageProblem);
-  poll();
+  if (shared) {
+    for (const id of ["plugin-button", "share-button", "import-button", "export-button"]) $(id).hidden = true;
+    showNotice("You are viewing progress that someone shared with you. Your own tracker is not affected.", "Open my tracker", () => location.assign(location.href.split("#")[0]));
+  } else {
+    showNotice(storageProblem);
+    poll();
+  }
 })();

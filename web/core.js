@@ -101,6 +101,35 @@
 
   const toBackup = (state) => ({ format: FORMAT, exportedAt: new Date().toISOString(), ...state });
 
+  // A share link carries the progress itself, so it needs no server: "1.anima-88804.m-abc-5.end".
+  // Each series has one base 36 digit per job in the order below. Old links depend on this order,
+  // so only ever add new jobs at the end.
+  const SHARE_JOBS = "PLD WAR NIN SMN DRG WHM SCH MNK BRD BLM MCH DRK AST RDM SAM GNB DNC SGE RPR PCT VPR BLU".split(" ");
+
+  function toShare(state, data) {
+    const parts = ["1"];
+    for (const s of data.series) {
+      const digits = SHARE_JOBS.map((j) => (s.jobs.includes(j) ? done(state, s, j) : 0).toString(36)).join("").replace(/0+$/, "");
+      if (digits) parts.push(`${s.id}-${digits}`);
+    }
+    const owned = Object.keys(data.materials).filter((id) => state.owned[id]);
+    if (owned.length) parts.push(["m", ...owned.flatMap((id) => [Number(id).toString(36), state.owned[id].toString(36)])].join("-"));
+    // The end marker shows that a chat program did not cut the link short.
+    return [...parts, "end"].join(".");
+  }
+
+  function parseShare(text, data) {
+    const parts = text.split(".");
+    if (parts[0] !== "1" || parts.length < 2 || parts.at(-1) !== "end") throw new Error("This share link is incomplete or damaged.");
+    const raw = { format: FORMAT, version: 1, progress: {}, owned: {} };
+    for (const part of parts.slice(1, -1)) {
+      const [key, ...values] = part.split("-");
+      if (key === "m") for (let i = 0; i + 1 < values.length; i += 2) raw.owned[parseInt(values[i], 36)] = parseInt(values[i + 1], 36);
+      else raw.progress[key] = Object.fromEntries([...(values[0] ?? "")].map((digit, i) => [SHARE_JOBS[i], parseInt(digit, 36)]));
+    }
+    return parseBackup(raw, data);
+  }
+
   // Merges a snapshot from the plugin. Weapon progress only ever goes up, because a relic that is
   // missing now may have been discarded. Material counts are replaced with the in-game numbers.
   function applySync(state, sync, data) {
@@ -137,7 +166,7 @@
     return { port: Number(m[1]), token: m[2].toLowerCase() };
   }
 
-  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, currentStep, completeStep, stepMaterials, stepAchievements, canAfford, wholeNumber, parseBackup, toBackup, applySync, parsePairing, SYNC_FORMAT };
+  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, currentStep, completeStep, stepMaterials, stepAchievements, canAfford, wholeNumber, parseBackup, toBackup, toShare, parseShare, SHARE_JOBS, applySync, parsePairing, SYNC_FORMAT };
   if (typeof module !== "undefined") module.exports = api;
   else root.RelicCore = api;
 })(globalThis);
