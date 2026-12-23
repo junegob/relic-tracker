@@ -302,7 +302,7 @@
     const jobs = matchingJobs(series, series.stages).filter((j) => passes(cardStatus(series, j)));
     if (!jobs.length) return null;
     const isDone = (j) => Core.done(state, series, j) === series.stages.length;
-    const group = (title, list, className) => list.length > 0 && el("section", {},
+    const group = (title, list, className) => list.length > 0 && el("section", { className: "set" },
       el("h3", {}, title, el("span", {}, String(list.length))), byRole(list, className, (j) => renderCard(series, j)));
     return el("div", { className: "weapons" }, group("To do", jobs.filter((j) => !isDone(j)), "cards"), group("Complete", jobs.filter(isDone), "cards small"));
   }
