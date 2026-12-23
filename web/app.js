@@ -33,7 +33,17 @@
   let state = loadState();
   let tab = null;
   try { tab = localStorage.getItem(TAB_KEY); } catch { /* storage is optional here */ }
-  if (!DATA.series.some((s) => s.id === tab)) tab = (DATA.series.find((s) => Core.seriesProgress(state, s).ratio < 1) ?? DATA.series[0]).id;
+  // A page is one relic series, or several small collections shown together.
+  const PAGES = DATA.pages.map((p) => ({ ...p, series: p.series.map((id) => DATA.series.find((s) => s.id === id)) }));
+  function pageProgress(page) {
+    const parts = page.series.map((s) => Core.seriesProgress(state, s));
+    const total = parts.reduce((n, p) => n + p.total, 0), complete = parts.reduce((n, p) => n + p.complete, 0);
+    return { total, complete, ratio: complete / total };
+  }
+  if (!PAGES.some((p) => p.id === tab)) {
+    const ratio = (p) => pageProgress(p).ratio;
+    tab = (PAGES.find((p) => ratio(p) > 0 && ratio(p) < 1) ?? PAGES.find((p) => ratio(p) < 1) ?? PAGES[0]).id;
+  }
 
   function setState(next) {
     state = next;
@@ -62,68 +72,208 @@
   }
 
   // ---- rendering ----
-  const EXPANSION = { potd: "Heavensward", anima: "Heavensward", eureka: "Stormblood", resistance: "Shadowbringers", manderville: "Endwalker", phantom: "Dawntrail" };
-  // Tanks, healers, melee, ranged, casters, as in the game's own job list.
-  const JOB_ORDER = ["PLD", "WAR", "DRK", "GNB", "WHM", "SCH", "AST", "SGE", "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "BRD", "MCH", "DNC", "BLM", "SMN", "RDM", "PCT"];
-  let openJob = null, showCovered = false;
+  // Roles and jobs in the order of the game's own job list.
+  const ROLES = {
+    Tank: { PLD: "Paladin", WAR: "Warrior", DRK: "Dark Knight", GNB: "Gunbreaker" },
+    Healer: { WHM: "White Mage", SCH: "Scholar", AST: "Astrologian", SGE: "Sage" },
+    Melee: { MNK: "Monk", DRG: "Dragoon", NIN: "Ninja", SAM: "Samurai", RPR: "Reaper", VPR: "Viper" },
+    Ranged: { BRD: "Bard", MCH: "Machinist", DNC: "Dancer" },
+    Caster: { BLM: "Black Mage", SMN: "Summoner", RDM: "Red Mage", PCT: "Pictomancer", BLU: "Blue Mage" },
+  };
+  const JOBS = Object.entries(ROLES).flatMap(([role, jobs]) => Object.entries(jobs).map(([id, name]) => ({ id, name, role })));
+  const STATUSES = [["all", "All"], ["todo", "To do"], ["ready", "Ready"], ["done", "Complete"]];
+  // Filters stay on when switching pages.
+  const filter = { status: "all", role: null, text: "" };
+  let openJob = null, showCovered = false, railKey = null;
+  const setsToggled = new Map();
+  // Relic pages can be read step by step (all jobs at once) or job by job.
+  const VIEW_KEY = "relic-tracker-view";
+  let view = "steps", allMaterials = false;
+  try { if (localStorage.getItem(VIEW_KEY) === "jobs") view = "jobs"; } catch { /* optional */ }
+  const byStep = (page) => page.collection || view === "steps";
 
   const plural = (n, word) => `${number(n)} ${word}${n === 1 ? "" : "s"}`;
   const keyed = (node, key) => { node.dataset.key = key; return node; };
   const art = (weapon, size) => icon(`weapons/${weapon.icon}`, size);
-  const currentSeries = () => DATA.series.find((s) => s.id === tab);
+  const currentPage = () => PAGES.find((p) => p.id === tab);
+  const isFiltering = () => filter.status !== "all" || !!filter.role || !!filter.text;
+
+  // Jobs of a series that pass the role and text filters. Text matches the job or one of the given stages.
+  function matchingJobs(series, stages) {
+    const text = filter.text.toLowerCase();
+    return JOBS.filter((j) => series.jobs.includes(j.id) && (!filter.role || filter.role === j.role)
+      && (!text || j.id.toLowerCase().includes(text) || j.name.toLowerCase().includes(text) || stages.some((s) => s.weapons[j.id].name.toLowerCase().includes(text)))).map((j) => j.id);
+  }
+  const passes = (status) => filter.status === "all" || filter.status === status || (filter.status === "todo" && status === "ready");
+  // A weapon counts as ready when its next stage is affordable.
+  function cardStatus(series, job) {
+    const next = series.stages[Core.done(state, series, job)];
+    return !next ? "done" : Core.canAfford(state, next) ? "ready" : "todo";
+  }
+  function tileStatus(series, job, i) {
+    const n = Core.done(state, series, job);
+    return n > i ? "done" : n === i && Core.canAfford(state, series.stages[i]) ? "ready" : "todo";
+  }
+  // Everything the current page shows, before the status filter.
+  function entries(page) {
+    if (!byStep(page)) return matchingJobs(page.series[0], page.series[0].stages).map((job) => cardStatus(page.series[0], job));
+    return page.series.flatMap((s) => s.stages.flatMap((stage, i) => matchingJobs(s, [stage]).map((job) => tileStatus(s, job, i))));
+  }
 
   function render() {
     // Rendering replaces the nodes, so put keyboard focus and scroll back where they were.
     const focusKey = document.activeElement?.dataset?.key;
     const tabScroll = $("tabs").scrollLeft;
     const drawerScroll = $("drawer").querySelector(".stages")?.scrollTop ?? 0;
-    const series = currentSeries();
+    const page = currentPage();
+    const railScroll = $("heading").querySelector(".rail")?.scrollLeft;
+    document.documentElement.dataset.page = page.id;
     renderTabs();
     $("tabs").scrollLeft = tabScroll;
-    $("main").replaceChildren(renderHeading(series), el("div", { className: "columns" }, renderJobs(series), renderMaterials(series)));
-    renderDrawer(series);
+    renderHeading(page);
+    const rail = $("heading").querySelector(".rail");
+    if (rail) {
+      // Keep the strip where it was, unless the page or its current step changed.
+      const now = rail.querySelector("[aria-current]"), key = page.id + now?.dataset.key;
+      rail.scrollLeft = key === railKey ? railScroll : now ? now.offsetLeft - rail.offsetLeft - (rail.clientWidth - now.offsetWidth) / 2 : 0;
+      railKey = key;
+    }
+    renderFilters(page);
+    const weapons = byStep(page) ? renderSteps(page) : renderJobs(page.series[0]);
+    $("content").replaceChildren(weapons ?? renderNoMatches(), renderMaterials(page));
+    renderDrawer(page.series[0]);
     const stages = $("drawer").querySelector(".stages");
     if (stages) stages.scrollTop = drawerScroll;
-    if (focusKey) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+    if (focusKey) {
+      const find = (key) => document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      const node = find(focusKey) ?? (focusKey.startsWith("bulk-") ? document.querySelector(".here-now > summary") ?? find(focusKey.replace("bulk-", "set-")) : null);
+      // A finished step folds up, so move focus from its content to its title.
+      const folded = node?.closest("details:not([open])");
+      (folded ? folded.querySelector("summary") : node)?.focus({ preventScroll: true });
+    }
   }
 
   function setStage(series, job, stage) {
     const before = state, from = Core.done(state, series, job);
     setState(Core.toggle(state, series, job, stage));
     const to = Core.done(state, series, job);
-    toast(to > from ? `${job}: ${series.stages[to - 1].weapons[job].name} done.` : `${job}: ${plural(from - to, "stage")} reopened.`, before);
+    toast(to > from ? `${job}: ${series.stages[to - 1].weapons[job].name} done.` : `${job}: ${plural(from - to, "step")} reopened.`, before);
   }
 
   function renderTabs() {
-    $("tabs").replaceChildren(...DATA.series.map((s) => {
-      const p = Core.seriesProgress(state, s);
-      const b = keyed(el("button", { className: "tab" + (p.ratio === 1 ? " complete" : "") },
-        art(s.stages.at(-1).weapons.PLD, 36),
-        el("span", { className: "tab-name" }, s.name),
-        el("span", { className: "tab-count" }, p.ratio === 1 ? "Complete" : `${Math.floor(p.ratio * 100)}%`),
-        el("progress", { max: p.total, value: p.complete, "aria-label": `${p.complete} of ${p.total} stages` })), "tab-" + s.id);
-      if (s.id === tab) b.setAttribute("aria-current", "page");
+    const groups = [...new Set(PAGES.map((p) => p.group))];
+    $("tabs").replaceChildren(...groups.flatMap((g) => [el("h2", {}, g), ...PAGES.filter((p) => p.group === g).map(renderTab)]));
+  }
+
+  function renderTab(page) {
+    const p = pageProgress(page);
+    const b = keyed(el("button", { className: "tab" + (p.ratio === 1 ? " complete" : "") },
+      art(page.series.at(-1).stages.at(-1).weapons.PLD, 36),
+      el("span", { className: "tab-name" }, page.name),
+      el("span", { className: "tab-count" }, p.ratio === 1 ? "Complete" : `${Math.floor(p.ratio * 100)}%`),
+      el("progress", { max: p.total, value: p.complete, "aria-label": `${p.complete} of ${p.total} steps` })), "tab-" + page.id);
+    if (page.id === tab) b.setAttribute("aria-current", "page");
+    b.onclick = () => {
+      tab = page.id; openJob = null;
+      try { localStorage.setItem(TAB_KEY, tab); } catch { /* optional */ }
+      render();
+      scrollTo(0, 0);
+      document.querySelector(".tab[aria-current]").scrollIntoView({ block: "nearest", inline: "center" });
+    };
+    return b;
+  }
+
+  // ---- achievements ----
+  const trophy = (earned) => el("span", { className: "trophy" + (earned ? " earned" : ""), "aria-hidden": "true" });
+  const achievementText = (id) => `${DATA.achievements[id].name} (${DATA.achievements[id].points} points). ${DATA.achievements[id].text}`;
+  const weaponAchievement = (stage, job) => stage.achievements[job];
+  function trophyFor(series, i, job) {
+    const id = weaponAchievement(series.stages[i], job);
+    if (!id) return null;
+    const earned = Core.done(state, series, job) > i && !series.stages[i].needsArmour, node = trophy(earned);
+    node.title = achievementText(id);
+    return node;
+  }
+  function achievementCount(list, needsArmour) {
+    const earned = list.filter((a) => a.earned).length;
+    return el("span", { className: "trophies" + (earned === list.length ? " earned" : "") }, trophy(earned === list.length),
+      needsArmour ? plural(list.length, "achievement") : `${earned}/${plural(list.length, "achievement")}`);
+  }
+
+  function renderHeading(page) {
+    const p = pageProgress(page), complete = p.ratio === 1;
+    const list = page.series.flatMap((s) => s.stages.flatMap((stage, i) => stage.needsArmour ? [] : Core.stepAchievements(state, s, i)));
+    let text = `${number(p.complete)} of ${plural(p.total, "weapon")} collected`;
+    if (!page.collection) {
+      const series = page.series[0], current = Core.currentStep(state, series);
+      text = current < 0 ? `All ${series.jobs.length} weapons complete` : `Step ${current + 1} of ${series.stages.length}: ${series.stages[current].name}`;
+    }
+    $("heading").replaceChildren(
+      el("div", { className: "hero" }, el("div", { className: "hero-art" }, art(page.series[0].stages.at(-1).weapons.PLD, 72)),
+        el("div", { className: "hero-text" }, el("h2", {}, page.name),
+          el("p", { className: "quip" }, complete ? "Every last one. Go on, show them off in Limsa." : page.quip),
+          el("p", { className: "hero-facts" }, el("span", {}, text), list.length > 0 && achievementCount(list)))),
+      ...(page.collection ? [] : [renderRail(page.series[0])]));
+  }
+
+  // The whole questline at a glance. Choosing a step opens it.
+  function renderRail(series) {
+    const current = Core.currentStep(state, series);
+    return el("ol", { className: "rail" }, ...series.stages.map((stage, i) => {
+      const owned = Core.stageCount(state, series, i), full = owned === series.jobs.length, list = Core.stepAchievements(state, series, i);
+      const b = keyed(el("button", { className: full ? "full" : "", title: [stage.zone, list.length && plural(list.length, "achievement")].filter(Boolean).join(", ") },
+        el("span", { className: "rail-top" }, el("span", { className: "rail-number" }, full ? "" : String(i + 1)), list.length > 0 && trophy(list.every((a) => a.earned))),
+        el("span", { className: "rail-name" }, stage.name),
+        el("progress", { max: series.jobs.length, value: owned, "aria-label": `${owned} of ${series.jobs.length} weapons` }),
+        el("span", { className: "rail-count" }, `${owned}/${series.jobs.length}`)), `rail-${series.id}-${i}`);
+      if (i === current) b.setAttribute("aria-current", "step");
       b.onclick = () => {
-        tab = s.id; openJob = null;
-        try { localStorage.setItem(TAB_KEY, tab); } catch { /* optional */ }
+        const key = `${series.id}-${i}`;
+        setView("steps");
+        setsToggled.set(key, true);
+        clearFilters();
         render();
-        scrollTo(0, 0);
-        document.querySelector(".tab[aria-current]").scrollIntoView({ block: "nearest", inline: "center" });
+        document.querySelector(`[data-key="set-${key}"]`).scrollIntoView({ block: "start" });
       };
-      return b;
+      return el("li", {}, b);
     }));
   }
 
-  function renderHeading(series) {
-    const p = Core.seriesProgress(state, series);
-    const complete = Core.stageCount(state, series, series.stages.length - 1);
-    return el("div", { className: "heading" },
-      el("h2", {}, series.name),
-      el("p", {}, `${EXPANSION[series.id]}. ${complete} of ${plural(series.jobs.length, "weapon")} complete` + (p.ratio < 1 ? `, ${plural(p.total - p.complete, "stage")} to go.` : ".")));
+  function setView(next) {
+    view = next;
+    try { localStorage.setItem(VIEW_KEY, view); } catch { /* optional */ }
+  }
+  function clearFilters() { filter.status = "all"; filter.role = null; filter.text = ""; $("search").value = ""; }
+
+  function renderFilters(page) {
+    const found = entries(page);
+    const count = { all: found.length, ready: 0, todo: 0, done: 0 };
+    for (const s of found) count[s]++;
+    count.todo += count.ready;
+    const button = (key, on, act, ...label) => {
+      const b = keyed(el("button", {}, ...label), key);
+      b.setAttribute("aria-pressed", String(on));
+      b.onclick = () => { act(); render(); };
+      return b;
+    };
+    $("view-filter").hidden = !!page.collection;
+    $("view-filter").replaceChildren(...[["steps", "By step"], ["jobs", "By job"]].map(([id, label]) =>
+      button("view-" + id, view === id, () => setView(id), label)));
+    $("status-filter").replaceChildren(...STATUSES.map(([id, label]) =>
+      button("status-" + id, filter.status === id, () => { filter.status = id; }, label, el("span", {}, String(count[id])))));
+    $("role-filter").replaceChildren(...Object.keys(ROLES).map((role) =>
+      button("role-" + role, filter.role === role, () => { filter.role = filter.role === role ? null : role; }, role)));
+  }
+  $("search").oninput = () => { filter.text = $("search").value.trim(); render(); };
+
+  function renderNoMatches() {
+    const clear = keyed(el("button", {}, "Clear filters"), "clear");
+    clear.onclick = () => { clearFilters(); render(); $("search").focus(); };
+    return el("div", { className: "empty" }, el("p", {}, "No weapon here matches your filters."), clear);
   }
 
-  const costs = (stage) => Object.entries(stage.cost).map(([id, n]) =>
-    el("span", { className: "cost" + ((state.owned[id] ?? 0) >= n ? " have" : ""), title: `${n} ${DATA.materials[id]}, you own ${number(state.owned[id] ?? 0)}` }, icon(id, 20, DATA.materials[id]), number(n)));
+  const costs = (stage, compare = true) => Object.entries(stage.cost).map(([id, n]) =>
+    el("span", { className: "cost" + (compare && (state.owned[id] ?? 0) >= n ? " have" : ""), title: `${n} ${DATA.materials[id]}, you own ${number(state.owned[id] ?? 0)}` }, icon(id, 20, DATA.materials[id]), number(n)));
 
   // One segment per stage, with a wider gap where the zone changes.
   const track = (series, n) => el("div", { className: "track", "aria-hidden": "true" }, ...series.stages.map((s, i) =>
@@ -131,17 +281,83 @@
 
   // Unfinished weapons come first as full cards; finished ones follow as small tiles.
   function renderJobs(series) {
-    const jobs = JOB_ORDER.filter((j) => series.jobs.includes(j));
+    const jobs = matchingJobs(series, series.stages).filter((j) => passes(cardStatus(series, j)));
+    if (!jobs.length) return null;
     const isDone = (j) => Core.done(state, series, j) === series.stages.length;
     const group = (title, list, className) => list.length > 0 && el("section", {},
       el("h3", {}, title, el("span", {}, String(list.length))), el("ul", { className }, ...list.map((j) => renderCard(series, j))));
     return el("div", { className: "weapons" }, group("To do", jobs.filter((j) => !isDone(j)), "cards"), group("Complete", jobs.filter(isDone), "cards small"));
   }
 
+  // One section per step or set, with every job in it as a tile that is owned or not.
+  function renderSteps(page) {
+    const open = [], finished = [];
+    for (const s of page.series) {
+      const current = Core.currentStep(state, s);
+      s.stages.forEach((stage, i) => {
+        const section = renderStep(page, s, stage, i, i === current);
+        if (section) (Core.stageCount(state, s, i) === s.jobs.length ? finished : open).push(section);
+      });
+    }
+    if (!open.length && !finished.length) return null;
+    return el("div", { className: "weapons steps" }, ...open,
+      finished.length > 0 && el("h3", {}, page.collection ? "Finished sets" : "Finished steps", el("span", {}, String(finished.length))), ...finished);
+  }
+
+  function renderStep(page, s, stage, i, isCurrent) {
+    const matching = matchingJobs(s, [stage]), jobs = matching.filter((j) => passes(tileStatus(s, j, i)));
+    if (!jobs.length) return null;
+    const key = `${s.id}-${i}`, owned = Core.stageCount(state, s, i), complete = owned === s.jobs.length;
+    const list = Core.stepAchievements(state, s, i);
+    const summary = keyed(el("summary", {},
+      !page.collection && el("span", { className: "step-number" + (complete ? " full" : "") }, complete ? "" : String(i + 1)),
+      el("h3", {}, stage.name),
+      isCurrent && !page.collection && el("span", { className: "here" }, "You are here"),
+      el("span", { className: "step-where" }, [page.collection && s.name !== stage.name && s.name, stage.zone, stage.note].filter(Boolean).join(". ")),
+      list.length > 0 && achievementCount(list, stage.needsArmour),
+      el("span", { className: "step-count" }, `${owned}/${s.jobs.length}`)), "set-" + key);
+    const searching = page.collection ? isFiltering() : !!filter.text || filter.status === "ready";
+    const details = el("details", { className: "set" + (isCurrent && !page.collection ? " here-now" : ""), open: searching || (setsToggled.get(key) ?? (page.collection ? !complete : isCurrent)) }, summary);
+    summary.onclick = () => { if (!searching) setsToggled.set(key, !details.open); };
+
+    const price = costs(stage, false);
+    if (page.collection && i > 0) price.push(`and the ${s.stages[i - 1].name} weapon`);
+    const open = matching.filter((j) => Core.done(state, s, j) <= i);
+    const bulk = open.length > 0 && keyed(el("button", { className: "bulk" },
+      matching.length < s.jobs.length ? `Complete ${plural(open.length, "matching weapon")}` : open.length === s.jobs.length ? "Complete for all jobs" : `Complete the remaining ${open.length}`), "bulk-" + key);
+    if (bulk) bulk.onclick = () => {
+      const before = state;
+      setsToggled.delete(key);
+      setState(Core.completeStep(state, s, i, open));
+      toast(`${stage.name} done for ${plural(open.length, "weapon")}.`, before);
+    };
+    const special = list.filter((a) => a.kind !== "weapon").map((a) => el("li", { className: a.earned ? "earned" : "", title: achievementText(a.id) }, trophy(a.earned),
+      el("span", {}, el("b", {}, DATA.achievements[a.id].name), a.kind === "first" ? " for your first one" : ` for all of ${s.stages[i].fullSet.jobs.join(", ")}`)));
+    details.append(
+      el("div", { className: "step-bar" }, el("div", { className: "cost-list" }, ...(price.length ? ["Each costs", ...price] : ["No materials to hand in"])), bulk),
+      ...(special.length ? [el("ul", { className: "special" }, ...special)] : []),
+      ...(stage.needsArmour ? [el("p", { className: "hint" }, "These achievements also need the matching five-piece armour set.")] : []),
+      el("ul", { className: "cards small" }, ...jobs.map((job) => renderTile(s, stage, i, job))));
+    return details;
+  }
+
+  function renderTile(s, stage, i, job) {
+    const n = Core.done(state, s, job), weapon = stage.weapons[job], id = weaponAchievement(stage, job);
+    const behind = i - n;
+    const b = keyed(el("button", { className: "card-open", "aria-label": `${job}, ${weapon.name}${id ? ", gives an achievement" : ""}` },
+      el("span", { className: "art" + (n > i ? "" : " locked") }, art(weapon, 44)),
+      el("span", { className: "card-text" }, el("span", { className: "card-job" }, icon(job, 22), job, trophyFor(s, i, job)), el("span", { className: "card-weapon" }, weapon.name),
+        behind > 0 && el("span", { className: "behind" }, `${plural(behind, "step")} behind`)),
+      el("span", { className: "tick" })), `${s.id}-${job}-${i}`);
+    b.setAttribute("aria-pressed", String(n > i));
+    b.onclick = () => setStage(s, job, i);
+    return el("li", { className: "card" + (n > i ? " done" : tileStatus(s, job, i) === "ready" ? " ready" : "") }, b);
+  }
+
   function renderCard(series, job) {
     const total = series.stages.length, n = Core.done(state, series, job), next = series.stages[n];
     const weapon = series.stages[Math.max(0, n - 1)].weapons[job];
-    const open = keyed(el("button", { className: "card-open", "aria-label": `${job}, ${n} of ${total} stages. Show all stages` },
+    const open = keyed(el("button", { className: "card-open", "aria-label": `${job}, ${n} of ${total} steps. Show all steps` },
       el("span", { className: "art" + (n ? "" : " locked") }, art(weapon, next ? 56 : 44)),
       el("span", { className: "card-text" },
         el("span", { className: "card-job" }, icon(job, 22), job, next && el("span", { className: "card-count" }, `${n}/${total}`)),
@@ -158,7 +374,7 @@
       const mark = keyed(el("button", { className: Core.canAfford(state, next) ? "primary" : "", "aria-label": `Mark ${next.weapons[job].name} done` }, "Mark done"), `mark-${job}`);
       mark.onclick = () => setStage(series, job, n);
       card.append(track(series, n), el("div", { className: "next" },
-        el("div", {}, el("span", { className: "next-name" }, "Next: ", el("b", {}, next.name)), el("div", { className: "cost-list" }, ...(Object.keys(next.cost).length ? costs(next) : ["No materials"]))), mark));
+        el("div", {}, el("span", { className: "next-name" }, "Next: ", el("b", {}, next.name), trophyFor(series, n, job)), el("div", { className: "cost-list" }, ...(Object.keys(next.cost).length ? costs(next) : ["No materials"]))), mark));
     }
     return card;
   }
@@ -173,19 +389,20 @@
     drawer.replaceChildren(
       el("div", { className: "drawer-head" },
         icon(job, 36),
-        el("div", {}, el("h2", { id: "drawer-title" }, `${job} ${series.name}`), el("p", {}, `${n} of ${plural(total, "stage")} done`)), close),
+        el("div", {}, el("h2", { id: "drawer-title" }, `${job} ${series.name}`), el("p", {}, `${n} of ${plural(total, "step")} done`)), close),
       el("ol", { className: "stages" }, ...series.stages.map((s, i) => {
         const b = keyed(el("button", { className: "stage" + (i < n ? " done" : i === n ? " current" : "") },
           art(s.weapons[job], 40),
           el("span", { className: "stage-text" }, el("span", { className: "stage-name" }, s.weapons[job].name),
             el("small", {}, s.name),
+            s.achievements[job] && el("small", { className: "stage-achievement", title: achievementText(s.achievements[job]) }, trophyFor(series, i, job), DATA.achievements[s.achievements[job]].name),
             i >= n && el("span", { className: "cost-list" }, ...costs(s))),
           el("span", { className: "tick" })), `${series.id}-${job}-${i}`);
         b.setAttribute("aria-pressed", String(i < n));
         b.onclick = () => setStage(series, job, i);
         return el("li", {}, b);
       })),
-      el("p", { className: "hint" }, "Selecting a stage also completes the ones before it. Selecting a done stage reopens it and the ones after it."));
+      el("p", { className: "hint" }, "Selecting a step also completes the ones before it. Selecting a done step reopens it and the ones after it."));
   }
   function closeDrawer() {
     const job = openJob;
@@ -195,8 +412,9 @@
   }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && openJob && !$("plugin-dialog").open) closeDrawer(); });
 
-  function renderMaterials(series) {
-    const rows = Core.materials(state, series), missing = rows.filter((r) => r.missing), covered = rows.filter((r) => !r.missing);
+  function renderMaterials(page) {
+    const current = page.collection ? -1 : Core.currentStep(state, page.series[0]), oneStep = current >= 0 && !allMaterials;
+    const rows = oneStep ? Core.stepMaterials(state, page.series[0], current) : page.series.flatMap((s) => Core.materials(state, s)), missing = rows.filter((r) => r.missing), covered = rows.filter((r) => !r.missing);
     const row = (r) => {
       const name = DATA.materials[r.id];
       const input = keyed(el("input", { type: "number", min: 0, max: 999999, value: r.owned, "aria-label": `${name} owned` }), "mat-" + r.id);
@@ -207,8 +425,14 @@
         el("label", { className: "material-owned" }, "Own", input, r.required ? `of ${number(r.required)}` : ""),
         r.missing ? el("progress", { max: r.required, value: Math.min(r.owned, r.required), "aria-label": `${name}: ${r.owned} of ${r.required}` }) : "");
     };
+    const scope = () => el("div", { className: "segments" }, ...[[false, "This step"], [true, "Whole series"]].map(([all, label]) => {
+      const b = keyed(el("button", {}, label), "scope-" + all);
+      b.setAttribute("aria-pressed", String(allMaterials === all));
+      b.onclick = () => { allMaterials = all; render(); };
+      return b;
+    }));
     const panel = el("section", { className: "materials" }, el("h3", {}, "Still needed"),
-      missing.length ? el("ul", {}, ...missing.map(row)) : el("p", { className: "hint" }, "You have every material for this series."));
+      current >= 0 && scope(), missing.length ? el("ul", {}, ...missing.map(row)) : el("p", { className: "hint" }, rows.length ? "You have everything. What are you waiting for?" : "Nothing to hand in here."));
     if (covered.length) {
       const details = el("details", { open: showCovered }, keyed(el("summary", {}, `${plural(covered.length, "material")} covered`), "covered"), el("ul", {}, ...covered.map(row)));
       details.ontoggle = () => { showCovered = details.open; };
@@ -262,7 +486,7 @@
     }
     showNotice(storageProblem);
     if (JSON.stringify(result.state) !== JSON.stringify(state)) setState(result.state);
-    if (result.gained) toast(`Synced ${result.gained} new ${result.gained === 1 ? "stage" : "stages"} from the game.`, before);
+    if (result.gained) toast(`Synced ${result.gained} new ${result.gained === 1 ? "step" : "steps"} from the game.`, before);
     return true;
   }
 

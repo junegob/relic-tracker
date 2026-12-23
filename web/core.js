@@ -53,6 +53,32 @@
     return cost.length > 0 && cost.every(([id, n]) => (state.owned[id] ?? 0) >= n);
   }
 
+  // The step the whole series is on: the first one that some weapon still lacks. -1 when all are done.
+  const currentStep = (state, series) => series.stages.findIndex((_, i) => stageCount(state, series, i) < series.jobs.length);
+
+  // Completes one step for several jobs at once, including any earlier steps they lack.
+  function completeStep(state, series, stage, jobs) {
+    return jobs.reduce((s, j) => (done(s, series, j) > stage ? s : withDone(s, series, j, stage + 1)), state);
+  }
+
+  // Materials for every weapon that still lacks one step.
+  function stepMaterials(state, series, stage) {
+    const open = series.jobs.length - stageCount(state, series, stage);
+    return Object.entries(series.stages[stage].cost).map(([id, cost]) => {
+      const required = open * cost, owned = state.owned[id] ?? 0;
+      return { id, required, owned, missing: Math.max(0, required - owned) };
+    });
+  }
+
+  // Achievements of one step: per weapon, for the first weapon, and for a full set.
+  function stepAchievements(state, series, stage) {
+    const s = series.stages[stage], has = (j) => done(state, series, j) > stage;
+    const list = Object.entries(s.achievements).map(([job, id]) => ({ id, kind: "weapon", job, earned: has(job) && !s.needsArmour }));
+    if (s.first) list.push({ id: s.first, kind: "first", earned: series.jobs.some(has) });
+    if (s.fullSet) list.push({ id: s.fullSet.id, kind: "fullSet", earned: s.fullSet.jobs.every(has) });
+    return list;
+  }
+
   const wholeNumber = (x) => (Number.isFinite(Number(x)) ? Math.min(999999, Math.max(0, Math.floor(Number(x)))) : 0);
 
   // Turns untrusted JSON into a valid state, dropping anything unknown.
@@ -111,7 +137,7 @@
     return { port: Number(m[1]), token: m[2].toLowerCase() };
   }
 
-  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, canAfford, wholeNumber, parseBackup, toBackup, applySync, parsePairing, SYNC_FORMAT };
+  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, currentStep, completeStep, stepMaterials, stepAchievements, canAfford, wholeNumber, parseBackup, toBackup, applySync, parsePairing, SYNC_FORMAT };
   if (typeof module !== "undefined") module.exports = api;
   else root.RelicCore = api;
 })(globalThis);

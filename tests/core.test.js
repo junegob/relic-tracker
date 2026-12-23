@@ -40,6 +40,45 @@ test("a stage is affordable only when every material is covered", () => {
   assert.equal(Core.canAfford(s, S.phantom.stages[4]), false); // costs nothing
 });
 
+test("completing a step in bulk never lowers a weapon", () => {
+  const s = sheet();
+  assert.equal(Core.currentStep(s, S.eureka), 9);
+  assert.deepEqual(Core.stepMaterials(s, S.eureka, 9).map((r) => r.missing).sort(), [0, 775]);
+  const t = Core.completeStep(s, S.eureka, 9, S.eureka.jobs);
+  assert.equal(Core.currentStep(t, S.eureka), 10);
+  assert.equal(t.progress.eureka.AST, 10);
+  assert.equal(t.progress.eureka.WAR, 15);
+  assert.equal(Core.currentStep(s, S.phantom), -1);
+});
+
+test("step achievements cover single, first and full set", () => {
+  const earned = (s, series, i) => Core.stepAchievements(s, S[series], i).filter((a) => a.earned).length;
+  assert.equal(earned(sheet(), "eureka", 9), 12);
+  assert.equal(Core.stepAchievements(sheet(), S.eureka, 8).length, 0);
+  let s = Core.completeStep(Core.emptyState(), S.zodiac, 0, S.zodiac.jobs.filter((j) => j !== "PLD"));
+  assert.equal(earned(s, "zodiac", 0), 9);
+  s = Core.completeStep(s, S.zodiac, 0, ["PLD"]);
+  assert.equal(earned(s, "zodiac", 0), 11);
+  s = Core.completeStep(s, S.zodiac, 3, ["PLD"]);
+  assert.equal(earned(s, "zodiac", 3), 1);
+});
+
+test("a GARO weapon alone never counts as an earned achievement", () => {
+  const s = Core.completeStep(Core.emptyState(), S.garo, 0, S.garo.jobs);
+  assert.equal(Core.stepAchievements(s, S.garo, 0).length, 13);
+  assert.equal(Core.stepAchievements(s, S.garo, 0).filter((a) => a.earned).length, 0);
+});
+
+test("progress saved before Kinna weapons existed still means Padjali", () => {
+  const s = Core.parseBackup({ format: "relic-tracker", version: 1, progress: { potd: { PLD: 1 } } }, DATA);
+  assert.equal(Core.done(s, S.potd, "PLD"), 1);
+  assert.equal(S.potd.stages[0].weapons.PLD.name, "Padjali Blade");
+});
+
+test("every page shows known series, and every series is shown once", () => {
+  assert.deepEqual(DATA.pages.flatMap((p) => p.series).sort(), DATA.series.map((s) => s.id).sort());
+});
+
 test("a backup survives a round trip, bad input is rejected or clamped", () => {
   const s = sheet();
   assert.deepEqual(Core.parseBackup(JSON.parse(JSON.stringify(Core.toBackup(s))), DATA), s);
@@ -79,7 +118,7 @@ test("weapon ids are unique and every icon exists", () => {
   const ids = DATA.series.flatMap((s) => s.stages.flatMap((x) => s.jobs.map((j) => x.weapons[j].id)));
   assert.equal(new Set(ids).size, ids.length);
   const art = DATA.series.flatMap((s) => s.stages.flatMap((x) => s.jobs.map((j) => `weapons/${x.weapons[j].icon}`)));
-  for (const n of [...Object.keys(DATA.materials), ...S.potd.jobs, ...art]) assert.ok(fs.statSync(path.join(__dirname, "../web/icons", n + ".webp")).size > 100, n);
+  for (const n of [...Object.keys(DATA.materials), ...S.exquisite.jobs, ...S.potd.jobs, ...art]) assert.ok(fs.statSync(path.join(__dirname, "../web/icons", n + ".webp")).size > 100, n);
 });
 
 test("pairing codes", () => {

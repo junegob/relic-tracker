@@ -1,12 +1,14 @@
 # Relic Tracker
 
-A web page that tracks FINAL FANTASY XIV relic weapons and the materials you still need.
+A web page that tracks FINAL FANTASY XIV relic weapons, their achievements and the materials you still need.
 
 **Open it at https://junegob.eu/relic-tracker/**
 
-It covers Padjali, Anima, Eureka, Resistance, Manderville and Phantom weapons. There are no accounts. Progress is saved in your browser only, so use **Export** for a backup and **Import** to restore it or move it to another browser.
+It covers every relic weapon series from Zodiac to Phantom, plus deep dungeon, Ultimate, Figmental, Exquisite and GARO weapons. There are no accounts. Progress is saved in your browser only, so use **Export** for a backup and **Import** to restore it or move it to another browser.
 
-Each weapon shows its next stage and what it costs. **Mark done** completes that stage, and a green button means you own the materials. Select a weapon to see all its stages and change any of them.
+**By step** follows the questline one step at a time for all jobs. You can complete a whole step at once, or only for the jobs you filtered. **By job** shows each weapon with its next step and cost. The button is highlighted when you own the materials.
+
+A gold trophy marks everything that gives an achievement. It is filled in once you have earned it.
 
 The optional [game plugin](https://github.com/junegob/relic-tracker-plugin) keeps the page up to date while you play.
 

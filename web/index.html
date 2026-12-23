@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <title>Relic Tracker</title>
 <link rel="icon" href="icons/16064.webp">
 <link rel="stylesheet" href="style.css">
@@ -21,7 +21,16 @@
 </header>
 <div class="page">
 <p id="notice" class="notice" role="alert" hidden><span id="notice-text"></span> <button id="notice-action" hidden></button></p>
-<main id="main"></main>
+<main id="main">
+  <div id="heading" class="heading"></div>
+  <div class="filters">
+    <div id="view-filter" class="segments" role="group" aria-label="View"></div>
+    <input type="search" id="search" placeholder="Search job or weapon" aria-label="Search job or weapon" autocomplete="off" spellcheck="false">
+    <div id="status-filter" class="segments" role="group" aria-label="Status"></div>
+    <div id="role-filter" class="segments" role="group" aria-label="Role"></div>
+  </div>
+  <div id="content" class="columns"></div>
+</main>
 <footer>
   <p>Unofficial fan project, not affiliated with or endorsed by Square Enix. FINAL FANTASY XIV © SQUARE ENIX. Data from <a href="https://v2.xivapi.com">XIVAPI</a> and <a href="https://ffxivcollect.com">FFXIV Collect</a>.</p>
   <p>Your progress is stored only in this browser. <a href="https://junegob.eu/privacy.html">Privacy</a> <a href="https://github.com/junegob/relic-tracker">Source code</a></p>
