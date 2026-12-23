@@ -40,12 +40,16 @@ Stages, costs and weapons are in `web/data.js`. To change them, edit `SERIES` in
 
 Where materials come from, and how many a run gives, is in `web/sources.js`. That file is edited by hand and the plugin does not need it.
 
+## Look
+
+`web/formal` is an unedited copy of the shared stylesheet in `skills/ui/formal` of June's agent-config repository. Change it there, then copy it again. This page's own styles are in `web/style.css`.
+
 ## Release
 
 Push a tag such as `v1.0.1`. GitHub Actions tests the page and attaches it to a release. Then set the version and checksum in `apps/relic-tracker/deployment.yaml` of the k8s-gitops repository, which runs it.
 
 ## License
 
-The code is licensed under [AGPL-3.0](LICENSE). This does not cover the images in `web/icons` or the game's names and text, which are © SQUARE ENIX and used here non-commercially.
+The code is licensed under [AGPL-3.0](LICENSE). This does not cover the images in `web/icons` or the game's names and text, which are © SQUARE ENIX and used here non-commercially. The font is Hanken Grotesk, licensed under the [SIL Open Font License](web/formal/OFL.txt).
 
 This is an unofficial fan project, not affiliated with or endorsed by Square Enix. Item data comes from [XIVAPI](https://v2.xivapi.com) and [FFXIV Collect](https://ffxivcollect.com). Sources and drop amounts come from the [FFXIV Console Games Wiki](https://ffxiv.consolegameswiki.com).

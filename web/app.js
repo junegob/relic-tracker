@@ -406,7 +406,7 @@
     drawer.hidden = !openJob;
     if (!openJob) return drawer.replaceChildren();
     const job = openJob, n = Core.done(state, series, job), total = series.stages.length;
-    const close = keyed(el("button", { className: "close" }, "Close"), "drawer-close");
+    const close = keyed(el("button", { className: "icon quiet close", title: "Close", "aria-label": "Close" }), "drawer-close");
     close.onclick = closeDrawer;
     drawer.replaceChildren(
       el("div", { className: "drawer-head" },
@@ -544,8 +544,8 @@
       await image.decode();
       return [name, image];
     })));
-    const sans = getComputedStyle(document.body).fontFamily, serif = "Marcellus, Georgia, serif";
-    await document.fonts.load(`32px ${serif}`);
+    const sans = getComputedStyle(document.body).fontFamily;
+    await Promise.all([400, 500, 600, 650].map((weight) => document.fonts.load(`${weight} 16px ${sans}`)));
 
     const canvas = el("canvas", { width: width * SCALE, height: height * SCALE }), ctx = canvas.getContext("2d");
     ctx.scale(SCALE, SCALE);
@@ -555,7 +555,7 @@
 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
-    write("Relic Tracker", PAD, 58, `32px ${serif}`, text);
+    write("Relic Tracker", PAD, 58, `650 30px ${sans}`, text);
     const achievements = rows.flatMap(({ series }) => series.stages.flatMap((stage, i) => stage.needsArmour ? [] : Core.stepAchievements(state, series, i)));
     write(`${number(achievements.filter((a) => a.earned).length)}/${plural(achievements.length, "achievement")}`, width - PAD, 46, `600 16px ${sans}`, gold, "right");
     write(new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), width - PAD, 68, `14px ${sans}`, muted, "right");

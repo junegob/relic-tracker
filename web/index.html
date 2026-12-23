@@ -6,28 +6,30 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <title>Relic Tracker</title>
 <link rel="icon" href="icons/16064.webp">
+<link rel="stylesheet" href="formal/formal.css">
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
 </head>
 <body>
 <header class="side">
   <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--accent)" d="M8 0h11.500L7.800 32H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z"/><path fill="var(--accent)" opacity=".5" d="M22.700 0H24a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H11z"/></svg>
     <h1>Relic Tracker</h1>
-    <button id="menu-button" class="icon-button" title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"></button>
+    <button id="menu-button" class="icon quiet" title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"></button>
   </div>
   <nav id="tabs" aria-label="Relic series"></nav>
   <div class="tools">
     <button id="plugin-button"><span class="dot" id="plugin-dot"></span><span id="plugin-label">Connect plugin</span></button>
-    <button id="share-button" class="icon-button" title="Share a link" aria-label="Share a link"></button>
-    <button id="image-button" class="icon-button" title="Save as image" aria-label="Save as image"></button>
-    <button id="import-button" class="icon-button" title="Import a backup" aria-label="Import a backup"></button>
-    <button id="export-button" class="icon-button" title="Export a backup" aria-label="Export a backup"></button>
-    <button id="theme-button" class="icon-button" title="Dark mode" aria-label="Dark mode"></button>
+    <button id="share-button" class="icon" title="Share a link" aria-label="Share a link"></button>
+    <button id="image-button" class="icon" title="Save as image" aria-label="Save as image"></button>
+    <button id="import-button" class="icon" title="Import a backup" aria-label="Import a backup"></button>
+    <button id="export-button" class="icon" title="Export a backup" aria-label="Export a backup"></button>
+    <button id="theme-button" class="icon" title="Dark mode" aria-label="Dark mode"></button>
     <input type="file" id="import-file" accept=".json,application/json" hidden>
   </div>
 </header>
 <div class="page">
-<p id="notice" class="notice" role="alert" hidden><span id="notice-text"></span> <button id="notice-action" hidden></button></p>
+<p id="notice" class="notice warn" role="alert" hidden><span id="notice-text"></span> <button id="notice-action" hidden></button></p>
 <main id="main">
   <div id="heading" class="heading"></div>
   <div class="filters">
@@ -40,7 +42,7 @@
 </main>
 <footer>
   <p>Unofficial fan project, not affiliated with or endorsed by Square Enix. FINAL FANTASY XIV © SQUARE ENIX. Data from <a href="https://v2.xivapi.com">XIVAPI</a>, <a href="https://ffxivcollect.com">FFXIV Collect</a> and the <a href="https://ffxiv.consolegameswiki.com">FFXIV Console Games Wiki</a>.</p>
-  <p>Your progress is stored only in this browser. <a href="https://junegob.eu/privacy.html">Privacy</a> <a href="https://github.com/junegob/relic-tracker">Source code</a></p>
+  <p>Your progress is stored only in this browser. <a href="https://junegob.eu/">junegob.eu</a> <a href="https://junegob.eu/privacy.html">Privacy</a> <a href="https://github.com/junegob/relic-tracker">Source code</a></p>
 </footer>
 </div>
 <aside id="drawer" class="drawer" role="dialog" aria-labelledby="drawer-title" hidden></aside>
