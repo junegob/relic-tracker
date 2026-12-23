@@ -71,7 +71,7 @@ h1 { font: 400 23px/1.2 Marcellus, Georgia, serif; padding: 0 10px; }
 .dot.bad { background: var(--bad); }
 
 /* Page */
-.page { width: 100%; max-width: 1560px; margin: 0 auto; padding: 28px 32px 90px; }
+.page { display: flex; flex-direction: column; width: 100%; min-height: 100vh; max-width: 1560px; margin: 0 auto; padding: 28px 32px 0; }
 .notice { margin-bottom: 20px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--need); border-radius: var(--radius); }
 .heading { margin-bottom: 18px; }
 .hero { display: flex; align-items: center; gap: 20px; }
@@ -181,7 +181,7 @@ h1 { font: 400 23px/1.2 Marcellus, Georgia, serif; padding: 0 10px; }
 .stage .stage-achievement { color: var(--gold); }
 
 /* Materials */
-.materials { position: sticky; top: 28px; max-height: calc(100vh - 56px); overflow-y: auto; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.materials { position: sticky; top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .weapons h3, .materials h3 { line-height: 1.4; }
 .materials h3 { font: 400 19px/1.3 Marcellus, Georgia, serif; margin-bottom: 6px; }
 .materials .segments { margin: 10px 0 4px; background: var(--bg); }
@@ -220,9 +220,10 @@ summary:hover { color: var(--text); }
 .done .tick::before { content: ""; width: 6px; height: 10px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .drawer > .hint { padding: 14px 20px; border-top: 1px solid var(--line); font-size: 13px; }
 
-footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
-footer p + p { margin-top: 4px; }
-.toast { position: fixed; z-index: 6; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100vw - 32px); background: var(--text); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / .3); }
+/* Stays at the bottom of the window while the page scrolls. */
+footer { position: sticky; bottom: 0; z-index: 2; margin: auto -32px 0; padding: 7px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; background: var(--bg); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.4; }
+main { padding-bottom: 32px; }
+.toast { position: fixed; z-index: 6; left: 50%; bottom: 60px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100vw - 32px); background: var(--text); color: var(--bg); padding: 10px 12px 10px 16px; border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / .3); }
 .toast button { background: transparent; border-color: currentColor; color: inherit; padding: 3px 10px; }
 
 dialog { width: min(520px, calc(100vw - 32px)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
@@ -238,6 +239,7 @@ dialog .hint { margin: 2px 0 8px; }
 
 /* Below this the materials list moves above the cards. */
 @media (max-width: 1180px) {
+  footer { font-size: 10px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .materials { position: static; max-height: none; order: -1; }
   .materials ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); column-gap: 28px; }
@@ -252,7 +254,9 @@ dialog .hint { margin: 2px 0 8px; }
   #tabs { grid-column: 1 / -1; grid-row: 2; display: flex; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
   #tabs h2 { display: none; }
   .tab { flex: none; width: 186px; }
-  .page { padding: 20px 16px 90px; }
+  .page { padding: 20px 16px 0; }
+  footer { margin-inline: -16px; padding: 5px 16px; font-size: 10px; }
+  .toast { bottom: 76px; }
   .heading h2 { font-size: 30px; }
 }
 @media (max-width: 560px) {
