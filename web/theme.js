@@ -10,7 +10,11 @@
   function apply() {
     root.style.colorScheme = choice ?? "";
     const button = document.getElementById("theme-button");
-    if (button) button.textContent = current() === "dark" ? "Light mode" : "Dark mode";
+    if (!button) return;
+    // The button shows what it switches to.
+    button.title = current() === "dark" ? "Light mode" : "Dark mode";
+    button.setAttribute("aria-label", button.title);
+    button.classList.toggle("to-light", current() === "dark");
   }
   apply();
   system.addEventListener("change", apply);

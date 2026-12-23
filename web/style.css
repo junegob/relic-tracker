@@ -59,9 +59,16 @@ h1 { font: 400 23px/1.2 Marcellus, Georgia, serif; padding: 0 10px; }
 .tab-name { font-weight: 600; font-size: 14px; white-space: normal; line-height: 1.2; }
 .tab-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .tab-done { width: 6px; height: 11px; margin: -3px 4px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.tools { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#plugin-button { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; }
-#theme-button, #share-button[hidden] + #image-button { grid-column: 1 / -1; }
+.tools { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+#plugin-button { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; }
+.icon-button { flex: 1; max-width: 56px; display: grid; place-items: center; padding: 9px 0; }
+.icon-button::before { content: ""; width: 18px; height: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+#share-button { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cpath d='M8.6 13.5l6.8 4M15.4 6.5l-6.8 4'/%3E%3C/svg%3E"); }
+#image-button { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='M21 15l-4-4L6 21'/%3E%3C/svg%3E"); }
+#import-button { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 3v12M7 10l5 5 5-5'/%3E%3C/svg%3E"); }
+#export-button { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 15V3M7 8l5-5 5 5'/%3E%3C/svg%3E"); }
+#theme-button { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z'/%3E%3C/svg%3E"); }
+#theme-button.to-light { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/svg%3E"); }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 8px; }
 .dot.on { background: var(--text); }
 .dot.bad { background: var(--bad); }
@@ -245,7 +252,9 @@ dialog .hint { margin: 2px 0 8px; }
   body { display: block; }
   .side { position: static; height: auto; display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 14px 16px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
   h1 { padding: 0; align-self: center; }
-  .tools { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  .tools { margin: 0; justify-content: flex-end; }
+  #plugin-button { flex: none; }
+  .icon-button { flex: 0 0 40px; }
   #tabs { grid-column: 1 / -1; grid-row: 2; display: flex; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
   #tabs h2 { display: none; }
   .tab { flex: none; }
@@ -257,7 +266,7 @@ dialog .hint { margin: 2px 0 8px; }
 @media (max-width: 560px) {
   .side { grid-template-columns: 1fr; }
   .tools { grid-row: 2; justify-content: stretch; }
-  .tools button { flex: 1; padding: 7px 8px; font-size: 14px; }
+  .icon-button { flex: 1; max-width: none; }
   #plugin-button { flex: 1 0 100%; }
   #tabs { grid-row: 3; }
   #search { flex-basis: 100%; max-width: none; }
