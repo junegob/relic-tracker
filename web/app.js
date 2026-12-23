@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const DATA = window.RELIC_DATA, Core = window.RelicCore;
+  const DATA = window.RELIC_DATA, SOURCES = window.RELIC_SOURCES, Core = window.RelicCore;
   const STATE_KEY = "relic-tracker.state", PLUGIN_KEY = "relic-tracker.plugin", TAB_KEY = "relic-tracker.tab";
   const POLL_MS = 5000;
   const $ = (id) => document.getElementById(id);
@@ -419,9 +419,33 @@
   }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && openJob && !$("plugin-dialog").open) closeDrawer(); });
 
+  const amountText = (e) => (e.kind === "price" ? `${number(e.amount)} ${e.unit}` : `${e.approx ? "About " : ""}${plural(e.amount, e.unit)}`);
+  function renderWay(way, missing) {
+    const e = Core.estimate(way, missing);
+    const rate = way.price ? `${number(way.price)} ${way.currency} ${way.lot ? `for ${way.lot}` : "each"}.` : way.gives >= 1 ? `${way.approx ? "About " : ""}${way.gives} per ${way.per}.` : "";
+    return el("div", { className: "way" }, e && el("b", {}, amountText(e)), el("span", {}, way.place),
+      (rate || way.note) && el("small", {}, [rate, way.note].filter(Boolean).join(" ")));
+  }
+  const waysOpen = new Set();
+  function renderSources(r, name, side) {
+    const [best, ...others] = SOURCES.materials[name];
+    const box = el("div", { className: "sources" }, renderWay(best, r.missing),
+      ...(side ?? []).map((s) => el("p", { className: "side-drop" }, `Farming ${s.from} also gives you about ${number(s.amount)}${s.amount >= r.missing ? ", which is enough" : ""}.`)));
+    if (others.length) {
+      const more = el("details", { open: waysOpen.has(r.id) }, keyed(el("summary", {}, plural(others.length, "other way")), "ways-" + r.id), ...others.map((w) => renderWay(w, r.missing)));
+      more.ontoggle = () => { if (more.open) waysOpen.add(r.id); else waysOpen.delete(r.id); };
+      box.append(more);
+    }
+    return box;
+  }
+  const renderWork = (w) => el("li", { className: "way" }, el("b", {}, w.min === w.max ? plural(w.min, w.per) : `${number(w.min)} to ${plural(w.max, w.per)}`), el("span", {}, w.what),
+    el("small", {}, [`${w.step}, for ${plural(w.weapons, "weapon")}.`, w.note].filter(Boolean).join(" ")));
+
   function renderMaterials(page) {
     const current = page.collection ? -1 : Core.currentStep(state, page.series[0]), oneStep = current >= 0 && !allMaterials;
     const rows = oneStep ? Core.stepMaterials(state, page.series[0], current) : page.series.flatMap((s) => Core.materials(state, s)), missing = rows.filter((r) => r.missing), covered = rows.filter((r) => !r.missing);
+    const work = page.collection ? [] : Core.stepWork(state, page.series[0], oneStep ? [current] : page.series[0].stages.map((_, i) => i), SOURCES);
+    const side = Core.sideDrops(rows, DATA.materials, SOURCES), total = Core.totalCosts(rows, work, DATA.materials, SOURCES);
     const row = (r) => {
       const name = DATA.materials[r.id];
       const input = keyed(el("input", { type: "number", min: 0, max: 999999, value: r.owned, readOnly: !!shared, "aria-label": `${name} owned` }), "mat-" + r.id);
@@ -430,7 +454,8 @@
         el("div", { className: "material-name" }, name),
         el("div", { className: "material-need" }, r.missing ? number(r.missing) : ""),
         el("label", { className: "material-owned" }, "Own", input, r.required ? `of ${number(r.required)}` : ""),
-        r.missing ? el("progress", { max: r.required, value: Math.min(r.owned, r.required), "aria-label": `${name}: ${r.owned} of ${r.required}` }) : "");
+        r.missing ? el("progress", { max: r.required, value: Math.min(r.owned, r.required), "aria-label": `${name}: ${r.owned} of ${r.required}` }) : "",
+        r.missing ? renderSources(r, name, side[name]) : "");
     };
     const scope = () => el("div", { className: "segments" }, ...[[false, "This step"], [true, "Whole series"]].map(([all, label]) => {
       const b = keyed(el("button", {}, label), "scope-" + all);
@@ -440,6 +465,9 @@
     }));
     const panel = el("section", { className: "materials" }, el("h3", {}, "Still needed"),
       current >= 0 && scope(), missing.length ? el("ul", {}, ...missing.map(row)) : el("p", { className: "hint" }, rows.length ? "You have everything. What are you waiting for?" : "Nothing to hand in here."));
+    if (work.length) panel.append(el("h4", {}, "Also to do"), el("ul", {}, ...work.map(renderWork)));
+    if (Object.keys(total).length) panel.append(el("h4", {}, "To buy in total"), el("ul", { className: "totals" }, ...Object.entries(total).map(([unit, n]) => el("li", {}, el("span", {}, unit), el("b", {}, number(n))))));
+    if (missing.length || work.length) panel.append(el("p", { className: "hint" }, "Estimates use the first way listed for each material. “About” means drops vary, so it can take more or fewer."));
     if (covered.length) {
       const details = el("details", { open: showCovered }, keyed(el("summary", {}, `${plural(covered.length, "material")} covered`), "covered"), el("ul", {}, ...covered.map(row)));
       details.ontoggle = () => { showCovered = details.open; };

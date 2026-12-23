@@ -196,6 +196,17 @@ option { background: var(--panel); color: var(--text); }
 .material-owned { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .material-owned input { width: 76px; padding: 3px 8px; color: var(--text); }
 .material progress { grid-column: 1 / -1; margin-top: 3px; }
+.sources { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: 3px; }
+.way { display: grid; font-size: 13px; line-height: 1.35; }
+.way b { font-weight: 600; }
+.way small, .side-drop { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.materials h4 { margin: 14px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.materials li.way + li.way { margin-top: 10px; }
+.totals li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.materials > .hint { margin-top: 10px; font-size: 12px; }
+.sources .way + .way { margin-top: 8px; }
+.materials .sources details { margin: 0; border: 0; padding: 0; }
+.sources summary { margin-bottom: 4px; font-size: 13px; }
 .materials details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 summary { cursor: pointer; color: var(--muted); font-size: 14px; border-radius: 4px; }
 summary:hover { color: var(--text); }

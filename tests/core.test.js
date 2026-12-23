@@ -2,7 +2,7 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 globalThis.window = {};
 require("../web/data.js");
-const DATA = window.RELIC_DATA, Core = require("../web/core.js");
+const DATA = window.RELIC_DATA, Core = require("../web/core.js"), SOURCES = require("../web/sources.js");
 const S = Object.fromEntries(DATA.series.map((s) => [s.id, s]));
 const id = (name) => Object.keys(DATA.materials).find((k) => DATA.materials[k] === name);
 const sync = (x) => ({ format: Core.SYNC_FORMAT, version: 1, character: "A B@Moogle", weapons: [], achievements: [], materials: {}, ...x });
@@ -24,6 +24,37 @@ test("needed materials match the spreadsheet", () => {
   assert.deepEqual(need("eureka"), { "Pyros Crystal": 775, "Hydatos Crystal": 328 + 900 + 900 + 900, "Eureka Fragment": 540 });
   assert.deepEqual(need("resistance"), { "Timeworn Artifact": 26, "Raw Emotion": 7 });
   for (const x of ["potd", "anima", "manderville", "phantom"]) assert.deepEqual(need(x), {});
+});
+
+test("every material has a source, and sources name real materials and steps", () => {
+  const names = Object.values(DATA.materials);
+  assert.deepEqual(Object.keys(SOURCES.materials).sort(), [...names].sort());
+  for (const [name, ways] of Object.entries(SOURCES.materials)) for (const w of ways) {
+    assert.ok(w.place, name);
+    assert.equal(!!w.price, !!w.currency, name);
+    assert.equal(!!w.gives, !!w.per, name);
+    for (const other of Object.keys(w.also ?? {})) assert.ok(names.includes(other), other);
+  }
+  for (const [series, steps] of Object.entries(SOURCES.work)) for (const step of Object.keys(steps)) assert.ok(S[series].stages.some((x) => x.name === step), step);
+});
+
+test("estimates for the spreadsheet's missing materials", () => {
+  const s = sheet(), rows = (series) => Core.materials(s, S[series]);
+  const best = (series) => Object.fromEntries(rows(series).filter((r) => r.missing).map((r) => [DATA.materials[r.id], Core.estimate(SOURCES.materials[DATA.materials[r.id]][0], r.missing).amount]));
+  assert.deepEqual(best("eureka"), { "Pyros Crystal": 35, "Hydatos Crystal": 410, "Eureka Fragment": 20 });
+  assert.deepEqual(best("resistance"), { "Timeworn Artifact": 9, "Raw Emotion": 3 });
+  assert.equal(Core.sideDrops(rows("resistance"), DATA.materials, SOURCES)["Raw Emotion"][0].amount, 18);
+  assert.equal(Core.estimate({ price: 225, lot: 2, currency: "Poetics" }, 3).amount, 450);
+  assert.equal(Core.estimate({ place: "Unknown odds" }, 3), null);
+});
+
+test("totals add up prices and step work for the open weapons only", () => {
+  const s = Core.emptyState();
+  const total = (series) => { const w = Core.stepWork(s, S[series], S[series].stages.map((_, i) => i), SOURCES); return Core.totalCosts(Core.materials(s, S[series]), w, DATA.materials, SOURCES); };
+  assert.deepEqual(total("manderville"), { Poetics: 19 * 4 * 1500 });
+  assert.deepEqual(total("phantom"), { Mathematics: 21 * 4 * 1500 });
+  assert.deepEqual(total("zodiac"), { Poetics: 10 * (15 + 60 + 900 + 75 + 1125 + 800 + 600), "Company Seals": 800000, Gil: 4000000 });
+  assert.deepEqual(Core.stepWork(sheet(), S.zodiac, [3], SOURCES), []);
 });
 
 test("toggling fills earlier stages and clears later ones", () => {

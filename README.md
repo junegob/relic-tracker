@@ -18,6 +18,8 @@ A gold trophy marks everything that gives an achievement. It is filled in once y
 
 The optional [game plugin](https://github.com/junegob/relic-tracker-plugin) keeps the page up to date while you play.
 
+The **Still needed** list says where to get each material and estimates the runs, kills or tomestones it takes. Drops that vary use the average.
+
 ## Syncing
 
 - Syncing only adds completed stages and never removes any. If you reopen a stage by hand that the game says is done, the next change in game completes it again.
@@ -36,6 +38,8 @@ Stages, costs and weapons are in `web/data.js`. To change them, edit `SERIES` in
 
     python3 tools/build_data.py
 
+Where materials come from, and how many a run gives, is in `web/sources.js`. That file is edited by hand and the plugin does not need it.
+
 ## Release
 
 Push a tag such as `v1.0.1`. GitHub Actions tests the page and attaches it to a release. Then set the version and checksum in `apps/relic-tracker/deployment.yaml` of the k8s-gitops repository, which runs it.
@@ -44,4 +48,4 @@ Push a tag such as `v1.0.1`. GitHub Actions tests the page and attaches it to a 
 
 The code is licensed under [AGPL-3.0](LICENSE). This does not cover the images in `web/icons` or the game's names and text, which are © SQUARE ENIX and used here non-commercially.
 
-This is an unofficial fan project, not affiliated with or endorsed by Square Enix. Item data comes from [XIVAPI](https://v2.xivapi.com) and [FFXIV Collect](https://ffxivcollect.com).
+This is an unofficial fan project, not affiliated with or endorsed by Square Enix. Item data comes from [XIVAPI](https://v2.xivapi.com) and [FFXIV Collect](https://ffxivcollect.com). Sources and drop amounts come from the [FFXIV Console Games Wiki](https://ffxiv.consolegameswiki.com).

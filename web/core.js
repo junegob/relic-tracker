@@ -70,6 +70,50 @@
     });
   }
 
+  // What it takes to get `missing` of a material one way: a price, a number of runs, or null when the odds are unknown.
+  function estimate(way, missing) {
+    if (way.price) return { kind: "price", amount: Math.ceil(missing / (way.lot ?? 1)) * way.price, unit: way.currency };
+    if (way.gives) return { kind: "runs", amount: Math.ceil(missing / way.gives), unit: way.per, approx: !!way.approx };
+    return null;
+  }
+
+  // Materials you get on the side while farming the other rows the recommended way, by material name.
+  function sideDrops(rows, names, sources) {
+    const extra = {};
+    for (const r of rows.filter((x) => x.missing)) {
+      const way = sources.materials[names[r.id]]?.[0];
+      if (!way?.also) continue;
+      const runs = estimate(way, r.missing).amount;
+      for (const [name, each] of Object.entries(way.also)) (extra[name] ??= []).push({ from: names[r.id], place: way.place, amount: runs * each });
+    }
+    return extra;
+  }
+
+  // Work besides materials for the weapons that still lack each given step.
+  function stepWork(state, series, stages, sources) {
+    return stages.flatMap((i) => {
+      const open = series.jobs.length - stageCount(state, series, i), name = series.stages[i].name;
+      if (!open) return [];
+      return (sources.work[series.id]?.[name] ?? []).map((w) => {
+        const [min, max] = [w.count].flat();
+        return { ...w, step: name, weapons: open, min: min * open, max: (max ?? min) * open,
+          costs: Object.fromEntries(Object.entries(w.costs ?? {}).map(([k, n]) => [k, n * open])) };
+      });
+    });
+  }
+
+  // Everything that has to be bought, per currency, following the recommended ways.
+  function totalCosts(rows, work, names, sources) {
+    const total = {};
+    const add = (unit, amount) => { total[unit] = (total[unit] ?? 0) + amount; };
+    for (const r of rows.filter((x) => x.missing)) {
+      const e = estimate(sources.materials[names[r.id]]?.[0] ?? {}, r.missing);
+      if (e?.kind === "price") add(e.unit, e.amount);
+    }
+    for (const w of work) for (const [unit, amount] of Object.entries(w.costs)) add(unit, amount);
+    return total;
+  }
+
   // Achievements of one step: per weapon, for the first weapon, and for a full set.
   function stepAchievements(state, series, stage) {
     const s = series.stages[stage], has = (j) => done(state, series, j) > stage;
@@ -166,7 +210,7 @@
     return { port: Number(m[1]), token: m[2].toLowerCase() };
   }
 
-  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, currentStep, completeStep, stepMaterials, stepAchievements, canAfford, wholeNumber, parseBackup, toBackup, toShare, parseShare, SHARE_JOBS, applySync, parsePairing, SYNC_FORMAT };
+  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, currentStep, completeStep, stepMaterials, stepAchievements, canAfford, estimate, sideDrops, stepWork, totalCosts, wholeNumber, parseBackup, toBackup, toShare, parseShare, SHARE_JOBS, applySync, parsePairing, SYNC_FORMAT };
   if (typeof module !== "undefined") module.exports = api;
   else root.RelicCore = api;
 })(globalThis);
