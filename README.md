@@ -6,7 +6,7 @@ A web page that tracks FINAL FANTASY XIV relic weapons and the materials you sti
 
 It covers Padjali, Anima, Eureka, Resistance, Manderville and Phantom weapons. There are no accounts. Progress is saved in your browser only, so use **Export** for a backup and **Import** to restore it or move it to another browser.
 
-Click a stage to complete it and everything before it. Click a completed stage to reopen it and everything after it.
+Each weapon shows its next stage and what it costs. **Mark done** completes that stage, and a green button means you own the materials. Select a weapon to see all its stages and change any of them.
 
 The optional [game plugin](https://github.com/junegob/relic-tracker-plugin) keeps the page up to date while you play.
 

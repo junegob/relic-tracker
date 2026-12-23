@@ -33,6 +33,13 @@ test("toggling fills earlier stages and clears later ones", () => {
   assert.equal(Core.done(s, S.anima, "PLD"), 1);
 });
 
+test("a stage is affordable only when every material is covered", () => {
+  const s = sheet(), pyros = S.eureka.stages[9];
+  assert.equal(Core.canAfford(s, S.eureka.stages[10]), true); // 122 of 50 Hydatos Crystals
+  assert.equal(Core.canAfford(s, pyros), false); // enough flames, not enough crystals
+  assert.equal(Core.canAfford(s, S.phantom.stages[4]), false); // costs nothing
+});
+
 test("a backup survives a round trip, bad input is rejected or clamped", () => {
   const s = sheet();
   assert.deepEqual(Core.parseBackup(JSON.parse(JSON.stringify(Core.toBackup(s))), DATA), s);
@@ -71,7 +78,8 @@ test("another character's data is not merged", () => {
 test("weapon ids are unique and every icon exists", () => {
   const ids = DATA.series.flatMap((s) => s.stages.flatMap((x) => s.jobs.map((j) => x.weapons[j].id)));
   assert.equal(new Set(ids).size, ids.length);
-  for (const n of [...Object.keys(DATA.materials), ...S.potd.jobs]) assert.ok(fs.statSync(path.join(__dirname, "../web/icons", n + ".webp")).size > 100, n);
+  const art = DATA.series.flatMap((s) => s.stages.flatMap((x) => s.jobs.map((j) => `weapons/${x.weapons[j].icon}`)));
+  for (const n of [...Object.keys(DATA.materials), ...S.potd.jobs, ...art]) assert.ok(fs.statSync(path.join(__dirname, "../web/icons", n + ".webp")).size > 100, n);
 });
 
 test("pairing codes", () => {

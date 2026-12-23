@@ -47,6 +47,12 @@
     });
   }
 
+  // Whether the owned materials cover one weapon's next stage. Free stages do not count.
+  function canAfford(state, stage) {
+    const cost = Object.entries(stage.cost);
+    return cost.length > 0 && cost.every(([id, n]) => (state.owned[id] ?? 0) >= n);
+  }
+
   const wholeNumber = (x) => (Number.isFinite(Number(x)) ? Math.min(999999, Math.max(0, Math.floor(Number(x)))) : 0);
 
   // Turns untrusted JSON into a valid state, dropping anything unknown.
@@ -105,7 +111,7 @@
     return { port: Number(m[1]), token: m[2].toLowerCase() };
   }
 
-  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, wholeNumber, parseBackup, toBackup, applySync, parsePairing, SYNC_FORMAT };
+  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, canAfford, wholeNumber, parseBackup, toBackup, applySync, parsePairing, SYNC_FORMAT };
   if (typeof module !== "undefined") module.exports = api;
   else root.RelicCore = api;
 })(globalThis);

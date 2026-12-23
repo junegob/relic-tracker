@@ -11,7 +11,7 @@
       if (k in node) node[k] = v;
       else node.setAttribute(k, v);
     }
-    node.append(...children);
+    node.append(...children.filter((c) => c !== false && c !== null && c !== undefined));
     return node;
   }
   const icon = (name, size, alt = "") => el("img", { src: `icons/${name}.webp`, width: size, height: size, alt });
@@ -62,82 +62,159 @@
   }
 
   // ---- rendering ----
+  const EXPANSION = { potd: "Heavensward", anima: "Heavensward", eureka: "Stormblood", resistance: "Shadowbringers", manderville: "Endwalker", phantom: "Dawntrail" };
+  // Tanks, healers, melee, ranged, casters, as in the game's own job list.
+  const JOB_ORDER = ["PLD", "WAR", "DRK", "GNB", "WHM", "SCH", "AST", "SGE", "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "BRD", "MCH", "DNC", "BLM", "SMN", "RDM", "PCT"];
+  let openJob = null, showCovered = false;
+
+  const plural = (n, word) => `${number(n)} ${word}${n === 1 ? "" : "s"}`;
+  const keyed = (node, key) => { node.dataset.key = key; return node; };
+  const art = (weapon, size) => icon(`weapons/${weapon.icon}`, size);
+  const currentSeries = () => DATA.series.find((s) => s.id === tab);
+
   function render() {
-    // Re-rendering replaces the nodes, so put keyboard focus and scroll back where they were.
+    // Rendering replaces the nodes, so put keyboard focus and scroll back where they were.
     const focusKey = document.activeElement?.dataset?.key;
-    const scroll = document.querySelector(".grid-wrap")?.scrollLeft ?? 0;
+    const tabScroll = $("tabs").scrollLeft;
+    const drawerScroll = $("drawer").querySelector(".stages")?.scrollTop ?? 0;
+    const series = currentSeries();
     renderTabs();
-    const series = DATA.series.find((s) => s.id === tab);
-    $("main").replaceChildren(renderGrid(series), renderMaterials(series));
-    document.querySelector(".grid-wrap").scrollLeft = scroll;
+    $("tabs").scrollLeft = tabScroll;
+    $("main").replaceChildren(renderHeading(series), el("div", { className: "columns" }, renderJobs(series), renderMaterials(series)));
+    renderDrawer(series);
+    const stages = $("drawer").querySelector(".stages");
+    if (stages) stages.scrollTop = drawerScroll;
     if (focusKey) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+  }
+
+  function setStage(series, job, stage) {
+    const before = state, from = Core.done(state, series, job);
+    setState(Core.toggle(state, series, job, stage));
+    const to = Core.done(state, series, job);
+    toast(to > from ? `${job}: ${series.stages[to - 1].weapons[job].name} done.` : `${job}: ${plural(from - to, "stage")} reopened.`, before);
   }
 
   function renderTabs() {
     $("tabs").replaceChildren(...DATA.series.map((s) => {
       const p = Core.seriesProgress(state, s);
-      const b = el("button", { className: "tab" + (p.ratio === 1 ? " complete" : "") },
+      const b = keyed(el("button", { className: "tab" + (p.ratio === 1 ? " complete" : "") },
+        art(s.stages.at(-1).weapons.PLD, 36),
         el("span", { className: "tab-name" }, s.name),
         el("span", { className: "tab-count" }, p.ratio === 1 ? "Complete" : `${Math.floor(p.ratio * 100)}%`),
-        el("progress", { max: p.total, value: p.complete, "aria-label": `${p.complete} of ${p.total} steps` }));
-      b.dataset.key = "tab-" + s.id;
+        el("progress", { max: p.total, value: p.complete, "aria-label": `${p.complete} of ${p.total} stages` })), "tab-" + s.id);
       if (s.id === tab) b.setAttribute("aria-current", "page");
-      b.onclick = () => { tab = s.id; try { localStorage.setItem(TAB_KEY, tab); } catch { /* optional */ } render(); };
+      b.onclick = () => {
+        tab = s.id; openJob = null;
+        try { localStorage.setItem(TAB_KEY, tab); } catch { /* optional */ }
+        render();
+        scrollTo(0, 0);
+        document.querySelector(".tab[aria-current]").scrollIntoView({ block: "nearest", inline: "center" });
+      };
       return b;
     }));
   }
 
-  function renderGrid(series) {
-    const head = el("thead");
-    if (series.stages.some((s) => s.zone)) {
-      const row = el("tr", { className: "zones" }, el("td"));
-      series.stages.forEach((s, i) => {
-        if (i && series.stages[i - 1].zone === s.zone) row.lastChild.colSpan++;
-        else row.append(el("th", { scope: "colgroup", colSpan: 1 }, s.zone));
-      });
-      head.append(row);
-    }
-    head.append(el("tr", {}, el("th", { scope: "col", className: "job" }, el("span", { className: "count" }, "Job")), ...series.stages.map((s, i) =>
-      el("th", { scope: "col" }, el("span", { className: "stage" }, s.name),
-        el("span", { className: "count" }, `${Core.stageCount(state, series, i)}/${series.jobs.length}`)))));
-    head.append(el("tr", { className: "costs" }, el("th", { scope: "row", className: "job" }, el("span", { className: "cost" }, "Cost")), ...series.stages.map((s) =>
-      el("td", {}, el("div", { className: "cost-list" + (Object.keys(s.cost).length > 2 ? " wide" : "") }, ...Object.entries(s.cost).map(([id, n]) =>
-        el("span", { className: "cost", title: `${n} × ${DATA.materials[id]}` }, icon(id, 20, DATA.materials[id]), el("span", {}, String(n)))))))));
-
-    const body = el("tbody", {}, ...series.jobs.map((job) => {
-      const n = Core.done(state, series, job);
-      return el("tr", { className: n === series.stages.length ? "complete" : "" },
-        el("th", { scope: "row", className: "job" }, icon(job, 28), el("span", {}, job)),
-        ...series.stages.map((s, i) => {
-          const b = el("button", { className: "cell" + (i < n ? " done" : i === n ? " next" : ""), title: s.weapons[job].name });
-          b.dataset.key = `${series.id}-${job}-${i}`;
-          b.setAttribute("aria-pressed", String(i < n));
-          b.setAttribute("aria-label", `${job}: ${s.weapons[job].name}`);
-          b.onclick = () => {
-            const before = state;
-            setState(Core.toggle(state, series, job, i));
-            if (Math.abs(Core.done(state, series, job) - n) > 1) toast(`${job}: ${Math.abs(Core.done(state, series, job) - n)} stages changed.`, before);
-          };
-          return el("td", {}, b);
-        }));
-    }));
-    return el("div", { className: "grid-wrap", tabIndex: 0, role: "region", "aria-label": `${series.name} weapons` }, el("table", { className: "grid", style: `--stages: ${series.stages.length}; --stage-width: ${series.stages.length > 10 ? 74 : 120}px` }, head, body));
+  function renderHeading(series) {
+    const p = Core.seriesProgress(state, series);
+    const complete = Core.stageCount(state, series, series.stages.length - 1);
+    return el("div", { className: "heading" },
+      el("h2", {}, series.name),
+      el("p", {}, `${EXPANSION[series.id]}. ${complete} of ${plural(series.jobs.length, "weapon")} complete` + (p.ratio < 1 ? `, ${plural(p.total - p.complete, "stage")} to go.` : ".")));
   }
 
+  const costs = (stage) => Object.entries(stage.cost).map(([id, n]) =>
+    el("span", { className: "cost" + ((state.owned[id] ?? 0) >= n ? " have" : ""), title: `${n} ${DATA.materials[id]}, you own ${number(state.owned[id] ?? 0)}` }, icon(id, 20, DATA.materials[id]), number(n)));
+
+  // One segment per stage, with a wider gap where the zone changes.
+  const track = (series, n) => el("div", { className: "track", "aria-hidden": "true" }, ...series.stages.map((s, i) =>
+    el("i", { className: (i < n ? "on" : "") + (i && series.stages[i - 1].zone !== s.zone ? " zone" : "") })));
+
+  // Unfinished weapons come first as full cards; finished ones follow as small tiles.
+  function renderJobs(series) {
+    const jobs = JOB_ORDER.filter((j) => series.jobs.includes(j));
+    const isDone = (j) => Core.done(state, series, j) === series.stages.length;
+    const group = (title, list, className) => list.length > 0 && el("section", {},
+      el("h3", {}, title, el("span", {}, String(list.length))), el("ul", { className }, ...list.map((j) => renderCard(series, j))));
+    return el("div", { className: "weapons" }, group("To do", jobs.filter((j) => !isDone(j)), "cards"), group("Complete", jobs.filter(isDone), "cards small"));
+  }
+
+  function renderCard(series, job) {
+    const total = series.stages.length, n = Core.done(state, series, job), next = series.stages[n];
+    const weapon = series.stages[Math.max(0, n - 1)].weapons[job];
+    const open = keyed(el("button", { className: "card-open", "aria-label": `${job}, ${n} of ${total} stages. Show all stages` },
+      el("span", { className: "art" + (n ? "" : " locked") }, art(weapon, next ? 56 : 44)),
+      el("span", { className: "card-text" },
+        el("span", { className: "card-job" }, icon(job, 22), job, next && el("span", { className: "card-count" }, `${n}/${total}`)),
+        el("span", { className: "card-weapon" }, n ? weapon.name : "Not started"))), `card-${job}`);
+    open.onclick = () => {
+      if (openJob === job) return closeDrawer();
+      openJob = job;
+      render();
+      $("drawer").querySelector(".close").focus({ preventScroll: true });
+      $("drawer").querySelector(".current")?.scrollIntoView({ block: "center" });
+    };
+    const card = el("li", { className: "card" + (openJob === job ? " selected" : "") }, open);
+    if (next) {
+      const mark = keyed(el("button", { className: Core.canAfford(state, next) ? "primary" : "", "aria-label": `Mark ${next.weapons[job].name} done` }, "Mark done"), `mark-${job}`);
+      mark.onclick = () => setStage(series, job, n);
+      card.append(track(series, n), el("div", { className: "next" },
+        el("div", {}, el("span", { className: "next-name" }, "Next: ", el("b", {}, next.name)), el("div", { className: "cost-list" }, ...(Object.keys(next.cost).length ? costs(next) : ["No materials"]))), mark));
+    }
+    return card;
+  }
+
+  function renderDrawer(series) {
+    const drawer = $("drawer");
+    drawer.hidden = !openJob;
+    if (!openJob) return drawer.replaceChildren();
+    const job = openJob, n = Core.done(state, series, job), total = series.stages.length;
+    const close = keyed(el("button", { className: "close" }, "Close"), "drawer-close");
+    close.onclick = closeDrawer;
+    drawer.replaceChildren(
+      el("div", { className: "drawer-head" },
+        icon(job, 36),
+        el("div", {}, el("h2", { id: "drawer-title" }, `${job} ${series.name}`), el("p", {}, `${n} of ${plural(total, "stage")} done`)), close),
+      el("ol", { className: "stages" }, ...series.stages.map((s, i) => {
+        const b = keyed(el("button", { className: "stage" + (i < n ? " done" : i === n ? " current" : "") },
+          art(s.weapons[job], 40),
+          el("span", { className: "stage-text" }, el("span", { className: "stage-name" }, s.weapons[job].name),
+            el("small", {}, s.name),
+            i >= n && el("span", { className: "cost-list" }, ...costs(s))),
+          el("span", { className: "tick" })), `${series.id}-${job}-${i}`);
+        b.setAttribute("aria-pressed", String(i < n));
+        b.onclick = () => setStage(series, job, i);
+        return el("li", {}, b);
+      })),
+      el("p", { className: "hint" }, "Selecting a stage also completes the ones before it. Selecting a done stage reopens it and the ones after it."));
+  }
+  function closeDrawer() {
+    const job = openJob;
+    openJob = null;
+    render();
+    document.querySelector(`[data-key="card-${job}"]`)?.focus({ preventScroll: true });
+  }
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && openJob && !$("plugin-dialog").open) closeDrawer(); });
+
   function renderMaterials(series) {
-    const rows = Core.materials(state, series);
-    return el("section", {}, el("h2", {}, "Materials"), el("table", { className: "materials" },
-      el("thead", {}, el("tr", {}, ...["Material", "Required", "Owned", "Still needed"].map((t) => el("th", { scope: "col" }, t)))),
-      el("tbody", {}, ...rows.map((r) => {
-        const input = el("input", { type: "number", min: 0, max: 999999, value: r.owned, "aria-label": `${DATA.materials[r.id]} owned` });
-        input.dataset.key = "mat-" + r.id;
-        input.onchange = () => setState({ ...state, owned: { ...state.owned, [r.id]: Core.wholeNumber(input.value) } });
-        const open = r.stages.filter((s) => s.required);
-        const detail = r.stages.length > 1 && open.length ? open.map((s) => `${s.name} ${number(s.required)}`).join(", ") : "";
-        return el("tr", { className: r.missing ? "" : "enough" },
-          el("th", { scope: "row" }, el("div", { className: "material" }, icon(r.id, 32), el("div", {}, DATA.materials[r.id], detail && el("small", {}, detail)))),
-          el("td", {}, number(r.required)), el("td", {}, input), el("td", { className: "missing" }, r.missing ? number(r.missing) : "None"));
-      }))));
+    const rows = Core.materials(state, series), missing = rows.filter((r) => r.missing), covered = rows.filter((r) => !r.missing);
+    const row = (r) => {
+      const name = DATA.materials[r.id];
+      const input = keyed(el("input", { type: "number", min: 0, max: 999999, value: r.owned, "aria-label": `${name} owned` }), "mat-" + r.id);
+      input.onchange = () => setState({ ...state, owned: { ...state.owned, [r.id]: Core.wholeNumber(input.value) } });
+      return el("li", { className: "material" }, icon(r.id, 36),
+        el("div", { className: "material-name" }, name),
+        el("div", { className: "material-need" }, r.missing ? number(r.missing) : ""),
+        el("label", { className: "material-owned" }, "Own", input, r.required ? `of ${number(r.required)}` : ""),
+        r.missing ? el("progress", { max: r.required, value: Math.min(r.owned, r.required), "aria-label": `${name}: ${r.owned} of ${r.required}` }) : "");
+    };
+    const panel = el("section", { className: "materials" }, el("h3", {}, "Still needed"),
+      missing.length ? el("ul", {}, ...missing.map(row)) : el("p", { className: "hint" }, "You have every material for this series."));
+    if (covered.length) {
+      const details = el("details", { open: showCovered }, keyed(el("summary", {}, `${plural(covered.length, "material")} covered`), "covered"), el("ul", {}, ...covered.map(row)));
+      details.ontoggle = () => { showCovered = details.open; };
+      panel.append(details);
+    }
+    return panel;
   }
 
   // ---- import and export ----

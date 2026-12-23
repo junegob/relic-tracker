@@ -9,22 +9,25 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
+<header class="side">
   <h1>Relic Tracker</h1>
-  <div class="actions">
-    <button id="plugin-button" class="quiet"><span class="dot" id="plugin-dot"></span><span id="plugin-label">Connect plugin</span></button>
-    <button id="import-button" class="quiet">Import</button>
-    <button id="export-button" class="quiet">Export</button>
+  <nav id="tabs" aria-label="Relic series"></nav>
+  <div class="tools">
+    <button id="plugin-button"><span class="dot" id="plugin-dot"></span><span id="plugin-label">Connect plugin</span></button>
+    <button id="import-button">Import</button>
+    <button id="export-button">Export</button>
     <input type="file" id="import-file" accept=".json,application/json" hidden>
   </div>
 </header>
-<p id="notice" class="notice" role="alert" hidden><span id="notice-text"></span> <button id="notice-action" class="quiet" hidden></button></p>
-<nav id="tabs" class="tabs" aria-label="Relic series"></nav>
+<div class="page">
+<p id="notice" class="notice" role="alert" hidden><span id="notice-text"></span> <button id="notice-action" hidden></button></p>
 <main id="main"></main>
 <footer>
   <p>Unofficial fan project, not affiliated with or endorsed by Square Enix. FINAL FANTASY XIV © SQUARE ENIX. Data from <a href="https://v2.xivapi.com">XIVAPI</a> and <a href="https://ffxivcollect.com">FFXIV Collect</a>.</p>
   <p>Your progress is stored only in this browser. <a href="https://github.com/junegob/relic-tracker">Source code</a></p>
 </footer>
+</div>
+<aside id="drawer" class="drawer" role="dialog" aria-labelledby="drawer-title" hidden></aside>
 <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
 
 <dialog id="plugin-dialog" aria-labelledby="plugin-title">
@@ -34,15 +37,15 @@
   <form id="pair-form">
     <label for="pair-code">Pairing code</label>
     <p class="hint">In game, type <code>/relictracker</code> and press “Copy pairing code”.</p>
-    <div class="row"><input id="pair-code" autocomplete="off" spellcheck="false" placeholder="37984:…"><button>Connect</button></div>
+    <div class="row"><input id="pair-code" autocomplete="off" spellcheck="false" placeholder="37984:…"><button class="primary">Connect</button></div>
   </form>
   <form id="paste-form">
     <label for="paste-data">Playing on another computer?</label>
     <p class="hint">Press “Copy sync data” in the plugin and paste the result here.</p>
-    <div class="row"><input id="paste-data" autocomplete="off" spellcheck="false"><button>Apply</button></div>
+    <div class="row"><input id="paste-data" autocomplete="off" spellcheck="false"><button class="primary">Apply</button></div>
   </form>
   <p id="dialog-error" class="error" role="alert"></p>
-  <div class="dialog-end"><button id="disconnect" class="quiet" hidden>Disconnect</button><button id="close-dialog" class="quiet">Close</button></div>
+  <div class="dialog-end"><button id="disconnect" hidden>Disconnect</button><button id="close-dialog">Close</button></div>
 </dialog>
 <noscript>This page needs JavaScript.</noscript>
 <script src="data.js"></script>
