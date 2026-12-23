@@ -172,6 +172,7 @@
       el("span", { className: "tab-name" }, page.name),
       p.ratio === 1 ? el("span", { className: "tab-done", role: "img", "aria-label": "Complete" })
         : el("span", { className: "tab-count" }, `${Math.floor(p.ratio * 100)}%`)), "tab-" + page.id);
+    b.title = `${page.name}, ${p.ratio === 1 ? "complete" : `${Math.floor(p.ratio * 100)}%`}`;
     if (page.id === tab) b.setAttribute("aria-current", "page");
     b.onclick = () => {
       tab = page.id; openJob = null;
@@ -198,6 +199,13 @@
     const earned = list.filter((a) => a.earned).length;
     return el("span", { className: "trophies" + (earned === list.length ? " earned" : "") }, trophy(earned === list.length),
       needsArmour ? plural(list.length, "achievement") : `${earned}/${plural(list.length, "achievement")}`);
+  }
+
+  // Only the trophy, for places where the achievements are spelled out further down.
+  function achievementMark(list, needsArmour) {
+    const earned = list.filter((a) => a.earned).length;
+    const label = needsArmour ? plural(list.length, "achievement") : `${earned} of ${plural(list.length, "achievement")} earned`;
+    return el("span", { className: "trophies", role: "img", title: label, "aria-label": label }, trophy(earned === list.length));
   }
 
   function renderHeading(page) {
@@ -296,8 +304,10 @@
   // One section per step or set, with every job in it as a tile that is owned or not.
   function renderSteps(page) {
     const open = [], finished = [];
+    // Only one section starts open: the step being worked on, or the first unfinished set of a collection.
+    const first = page.series.find((s) => Core.currentStep(state, s) >= 0);
     for (const s of page.series) {
-      const current = Core.currentStep(state, s);
+      const current = s === first ? Core.currentStep(state, s) : -1;
       s.stages.forEach((stage, i) => {
         const section = renderStep(page, s, stage, i, i === current);
         if (section) (Core.stageCount(state, s, i) === s.jobs.length ? finished : open).push(section);
@@ -319,10 +329,10 @@
       el("span", { className: "step-where" }, [page.collection && s.name !== stage.name && s.name, stage.zone !== stage.name && stage.zone, stage.note].filter(Boolean).join(". ")),
       // When every weapon has its own achievement, the weapon count already says how many are earned.
       list.length > 0 && (list.length === s.jobs.length && !stage.needsArmour
-        ? el("span", { className: "trophies", title: "Every weapon gives an achievement" }, trophy(complete)) : achievementCount(list, stage.needsArmour)),
+        ? el("span", { className: "trophies", title: "Every weapon gives an achievement" }, trophy(complete)) : achievementMark(list, stage.needsArmour)),
       el("span", { className: "step-count" }, `${owned}/${s.jobs.length}`)), "set-" + key);
     const searching = page.collection ? isFiltering() : !!filter.text || filter.status === "ready";
-    const details = el("details", { className: "set" + (isCurrent && !page.collection ? " here-now" : ""), open: searching || (setsToggled.get(key) ?? (page.collection ? !complete : isCurrent)) }, summary);
+    const details = el("details", { className: "set" + (isCurrent && !page.collection ? " here-now" : ""), open: searching || (setsToggled.get(key) ?? isCurrent) }, summary);
     summary.onclick = () => { if (!searching) setsToggled.set(key, !details.open); };
 
     const price = costs(stage, false);
@@ -351,7 +361,7 @@
     const behind = i - n;
     const b = keyed(el("button", { className: "card-open", "aria-label": `${job}, ${weapon.name}${id ? ", gives an achievement" : ""}` },
       el("span", { className: "art" + (n > i ? "" : " locked") }, art(weapon, 44)),
-      el("span", { className: "card-text" }, el("span", { className: "card-job" }, icon(job, 22), job, trophyFor(s, i, job)), el("span", { className: "card-weapon" }, weapon.name),
+      el("span", { className: "card-text" }, el("span", { className: "card-job" }, job, trophyFor(s, i, job)), el("span", { className: "card-weapon" }, weapon.name),
         behind > 0 && el("span", { className: "behind" }, `${plural(behind, "step")} behind`)),
       el("span", { className: "tick" })), `${s.id}-${job}-${i}`);
     b.setAttribute("aria-pressed", String(n > i));
@@ -426,7 +436,7 @@
     return el("div", { className: "way" }, e && el("b", {}, amountText(e)), el("span", {}, way.place),
       (rate || way.note) && el("small", {}, [rate, way.note].filter(Boolean).join(" ")));
   }
-  const waysOpen = new Set();
+  const waysOpen = new Set(), materialsOpen = new Set();
   function renderSources(r, name, side) {
     const [best, ...others] = SOURCES.materials[name];
     const box = el("div", { className: "sources" }, renderWay(best, r.missing),
@@ -450,12 +460,16 @@
       const name = DATA.materials[r.id];
       const input = keyed(el("input", { type: "number", min: 0, max: 999999, value: r.owned, readOnly: !!shared, "aria-label": `${name} owned` }), "mat-" + r.id);
       input.onchange = () => setState({ ...state, owned: { ...state.owned, [r.id]: Core.wholeNumber(input.value) } });
-      return el("li", { className: "material" }, icon(r.id, 36),
-        el("div", { className: "material-name" }, name),
-        el("div", { className: "material-need" }, r.missing ? number(r.missing) : ""),
-        el("label", { className: "material-owned" }, "Own", input, r.required ? `of ${number(r.required)}` : ""),
-        r.missing ? el("progress", { max: r.required, value: Math.min(r.owned, r.required), "aria-label": `${name}: ${r.owned} of ${r.required}` }) : "",
-        r.missing ? renderSources(r, name, side[name]) : "");
+      // The amount is always visible. How to get it opens on request.
+      const details = el("details", { open: materialsOpen.has(r.id) },
+        keyed(el("summary", {}, icon(r.id, 32), el("span", { className: "material-name" }, name),
+          el("span", { className: "material-need" }, r.missing ? number(r.missing) : "")), "need-" + r.id),
+        el("div", { className: "material-body" },
+          el("label", { className: "material-owned" }, "Own", input, r.required ? `of ${number(r.required)}` : ""),
+          r.missing ? renderSources(r, name, side[name]) : ""));
+      details.ontoggle = () => { if (details.open) materialsOpen.add(r.id); else materialsOpen.delete(r.id); };
+      return el("li", { className: "material" }, details,
+        r.missing && r.owned ? el("progress", { max: r.required, value: Math.min(r.owned, r.required), "aria-label": `${name}: ${r.owned} of ${r.required}` }) : "");
     };
     const scope = () => el("div", { className: "segments" }, ...[[false, "This step"], [true, "Whole series"]].map(([all, label]) => {
       const b = keyed(el("button", {}, label), "scope-" + all);
@@ -467,7 +481,7 @@
       current >= 0 && scope(), missing.length ? el("ul", {}, ...missing.map(row)) : el("p", { className: "hint" }, rows.length ? "You have everything. What are you waiting for?" : "Nothing to hand in here."));
     if (work.length) panel.append(el("h4", {}, "Also to do"), el("ul", {}, ...work.map(renderWork)));
     if (Object.keys(total).length) panel.append(el("h4", {}, "To buy in total"), el("ul", { className: "totals" }, ...Object.entries(total).map(([unit, n]) => el("li", {}, el("span", {}, unit), el("b", {}, number(n))))));
-    if (missing.length || work.length) panel.append(el("p", { className: "hint" }, "Estimates use the first way listed for each material. “About” means drops vary, so it can take more or fewer."));
+    if (missing.length || work.length) panel.append(el("p", { className: "hint estimates" }, "Estimates use the first way listed for each material. “About” means drops vary, so it can take more or fewer."));
     if (covered.length) {
       const details = el("details", { open: showCovered }, keyed(el("summary", {}, `${plural(covered.length, "material")} covered`), "covered"), el("ul", {}, ...covered.map(row)));
       details.ontoggle = () => { showCovered = details.open; };
@@ -610,6 +624,7 @@
     connected = kind === "on";
     $("plugin-dot").className = "dot " + kind;
     $("plugin-label").textContent = kind === "on" ? "Plugin connected" : pairing ? "Plugin offline" : "Connect plugin";
+    $("plugin-button").title = $("plugin-label").textContent;
     $("plugin-status").textContent = text;
     $("disconnect").hidden = !pairing;
   }

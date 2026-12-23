@@ -30,3 +30,28 @@
     };
   });
 })();
+
+// The side menu can shrink to a strip of icons. Set here too, so the page never opens at the wrong width.
+(function () {
+  "use strict";
+  const KEY = "relic-tracker-menu", root = document.documentElement;
+  let small = false;
+  try { small = localStorage.getItem(KEY) === "small"; } catch { /* optional */ }
+  function apply() {
+    root.classList.toggle("menu-small", small);
+    const button = document.getElementById("menu-button");
+    if (!button) return;
+    button.title = small ? "Expand menu" : "Collapse menu";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-expanded", String(!small));
+  }
+  apply();
+  addEventListener("DOMContentLoaded", () => {
+    apply();
+    document.getElementById("menu-button").onclick = () => {
+      small = !small;
+      try { if (small) localStorage.setItem(KEY, "small"); else localStorage.removeItem(KEY); } catch { /* lasts until the page closes */ }
+      apply();
+    };
+  });
+})();
