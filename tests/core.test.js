@@ -177,3 +177,17 @@ test("pairing codes", () => {
   assert.deepEqual(Core.parsePairing(` 37984:${t.toUpperCase()}\n`), { port: 37984, token: t });
   for (const bad of ["", "37984", `80:${t}`, `99999:${t}`, `37984:${t}0`]) assert.equal(Core.parsePairing(bad), null);
 });
+
+test("the next step of each job adds up, wherever the jobs are", () => {
+  const e = S.eureka, s = Core.emptyState(), at = { PLD: 9, WAR: 9, DRK: 10 };
+  s.progress.eureka = Object.fromEntries(e.jobs.map((j) => [j, at[j] ?? e.stages.length]));
+  const expected = {};
+  for (const i of Object.values(at)) for (const [id, n] of Object.entries(e.stages[i].cost)) expected[id] = (expected[id] ?? 0) + n;
+  assert.deepEqual(Object.fromEntries(Core.nextMaterials(s, e).map((r) => [r.id, r.required])), expected);
+  s.progress.eureka = Object.fromEntries(e.jobs.map((j) => [j, e.stages.length]));
+  assert.deepEqual(Core.nextMaterials(s, e), []);
+  // Work is counted once per weapon, only for the step it is on.
+  s.progress.zodiac = Object.fromEntries(S.zodiac.jobs.map((j, i) => [j, i ? S.zodiac.stages.length : 0]));
+  const work = Core.stepWork(s, S.zodiac, S.zodiac.stages.map((_, i) => i), SOURCES, Core.nextCounts(s, S.zodiac));
+  assert.deepEqual(work.map((w) => [w.step, w.weapons]), [["Relic", 1]]);
+});

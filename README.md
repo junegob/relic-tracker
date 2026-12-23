@@ -12,7 +12,7 @@ The **Save as image** button downloads a picture of all your weapons, one row pe
 
 The page follows your system's light or dark colours until you pick one with the sun or moon button.
 
-**By step** follows the questline one step at a time for all jobs. You can complete a whole step at once, or only for the jobs you filtered. **By job** shows each weapon with its next step and cost. The button is highlighted when you own the materials.
+**By job** shows each weapon with its next step and cost. The button is highlighted when you own the materials. **By step** follows the questline one step at a time for all jobs. You can complete a whole step at once, or only for the jobs you filtered. Both group the jobs by role, as the game does.
 
 A gold trophy marks everything that gives an achievement. It is filled in once you have earned it.
 

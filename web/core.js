@@ -70,6 +70,21 @@
     });
   }
 
+  // How many weapons have each step as their own next one.
+  const nextCounts = (state, series) => series.stages.map((_, i) => series.jobs.filter((j) => done(state, series, j) === i).length);
+
+  // Materials for one more step on every unfinished weapon, wherever each of them is.
+  function nextMaterials(state, series) {
+    const required = {};
+    nextCounts(state, series).forEach((weapons, i) => {
+      if (weapons) for (const [id, cost] of Object.entries(series.stages[i].cost)) required[id] = (required[id] ?? 0) + weapons * cost;
+    });
+    return Object.entries(required).map(([id, n]) => {
+      const owned = state.owned[id] ?? 0;
+      return { id, required: n, owned, missing: Math.max(0, n - owned) };
+    });
+  }
+
   // What it takes to get `missing` of a material one way: a price, a number of runs, or null when the odds are unknown.
   function estimate(way, missing) {
     if (way.price) return { kind: "price", amount: Math.ceil(missing / (way.lot ?? 1)) * way.price, unit: way.currency };
@@ -89,10 +104,10 @@
     return extra;
   }
 
-  // Work besides materials for the weapons that still lack each given step.
-  function stepWork(state, series, stages, sources) {
+  // Work besides materials for the weapons that still lack each given step, or for the given number of weapons per step.
+  function stepWork(state, series, stages, sources, weapons) {
     return stages.flatMap((i) => {
-      const open = series.jobs.length - stageCount(state, series, i), name = series.stages[i].name;
+      const open = weapons ? weapons[i] : series.jobs.length - stageCount(state, series, i), name = series.stages[i].name;
       if (!open) return [];
       return (sources.work[series.id]?.[name] ?? []).map((w) => {
         const [min, max] = [w.count].flat();
@@ -210,7 +225,7 @@
     return { port: Number(m[1]), token: m[2].toLowerCase() };
   }
 
-  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, currentStep, completeStep, stepMaterials, stepAchievements, canAfford, estimate, sideDrops, stepWork, totalCosts, wholeNumber, parseBackup, toBackup, toShare, parseShare, SHARE_JOBS, applySync, parsePairing, SYNC_FORMAT };
+  const api = { emptyState, done, toggle, stageCount, seriesProgress, materials, currentStep, completeStep, stepMaterials, nextCounts, nextMaterials, stepAchievements, canAfford, estimate, sideDrops, stepWork, totalCosts, wholeNumber, parseBackup, toBackup, toShare, parseShare, SHARE_JOBS, applySync, parsePairing, SYNC_FORMAT };
   if (typeof module !== "undefined") module.exports = api;
   else root.RelicCore = api;
 })(globalThis);

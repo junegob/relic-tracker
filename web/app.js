@@ -80,13 +80,13 @@
   }
 
   // ---- rendering ----
-  // Roles and jobs in the order of the game's own job list.
+  // Roles and jobs, named and ordered as in the game's own job list.
   const ROLES = {
     Tank: { PLD: "Paladin", WAR: "Warrior", DRK: "Dark Knight", GNB: "Gunbreaker" },
     Healer: { WHM: "White Mage", SCH: "Scholar", AST: "Astrologian", SGE: "Sage" },
-    Melee: { MNK: "Monk", DRG: "Dragoon", NIN: "Ninja", SAM: "Samurai", RPR: "Reaper", VPR: "Viper" },
-    Ranged: { BRD: "Bard", MCH: "Machinist", DNC: "Dancer" },
-    Caster: { BLM: "Black Mage", SMN: "Summoner", RDM: "Red Mage", PCT: "Pictomancer", BLU: "Blue Mage" },
+    "Melee DPS": { MNK: "Monk", DRG: "Dragoon", NIN: "Ninja", SAM: "Samurai", RPR: "Reaper", VPR: "Viper" },
+    "Physical Ranged DPS": { BRD: "Bard", MCH: "Machinist", DNC: "Dancer" },
+    "Magical Ranged DPS": { BLM: "Black Mage", SMN: "Summoner", RDM: "Red Mage", PCT: "Pictomancer", BLU: "Blue Mage" },
   };
   const JOBS = Object.entries(ROLES).flatMap(([role, jobs]) => Object.entries(jobs).map(([id, name]) => ({ id, name, role })));
   const STATUSES = [["all", "All"], ["todo", "To do"], ["ready", "Ready"], ["done", "Complete"]];
@@ -94,10 +94,10 @@
   const filter = { status: "all", role: null, text: "" };
   let openJob = null, showCovered = false;
   const setsToggled = new Map();
-  // Relic pages can be read step by step (all jobs at once) or job by job.
+  // Relic pages can be read job by job, or step by step for all jobs at once.
   const VIEW_KEY = "relic-tracker-view";
-  let view = "steps", allMaterials = false;
-  try { if (localStorage.getItem(VIEW_KEY) === "jobs") view = "jobs"; } catch { /* optional */ }
+  let view = "jobs", allMaterials = false;
+  try { if (localStorage.getItem(VIEW_KEY) === "steps") view = "steps"; } catch { /* optional */ }
   const byStep = (page) => page.collection || view === "steps";
 
   const plural = (n, word) => `${number(n)} ${word}${n === 1 ? "" : "s"}`;
@@ -214,13 +214,14 @@
     let text = `${number(p.complete)} of ${plural(p.total, "weapon")} collected`;
     if (!page.collection) {
       const series = page.series[0], current = Core.currentStep(state, series);
-      text = current < 0 ? `All ${series.jobs.length} weapons complete` : `Step ${current + 1} of ${series.stages.length}: ${series.stages[current].name}`;
+      text = !byStep(page) ? `${Core.stageCount(state, series, series.stages.length - 1)} of ${plural(series.jobs.length, "weapon")} complete`
+        : current < 0 ? `All ${series.jobs.length} weapons complete` : `Step ${current + 1} of ${series.stages.length}: ${series.stages[current].name}`;
     }
     $("heading").replaceChildren(
       el("h2", {}, page.name),
       el("p", { className: "quip" }, complete ? "Every last one. Go on, show them off in Limsa." : page.quip),
       el("p", { className: "facts" }, el("span", {}, text), list.length > 0 && achievementCount(list)),
-      ...(page.collection ? [] : [renderRail(page.series[0])]));
+      ...(page.collection || !byStep(page) ? [] : [renderRail(page.series[0])]));
   }
 
   // The whole questline at a glance. Choosing a step opens it.
@@ -236,7 +237,6 @@
       if (i === current) b.setAttribute("aria-current", "step");
       b.onclick = () => {
         const key = `${series.id}-${i}`;
-        setView("steps");
         setsToggled.set(key, true);
         clearFilters();
         render();
@@ -264,7 +264,7 @@
       return b;
     };
     $("view-filter").hidden = !!page.collection;
-    $("view-filter").replaceChildren(...[["steps", "By step"], ["jobs", "By job"]].map(([id, label]) =>
+    $("view-filter").replaceChildren(...[["jobs", "By job"], ["steps", "By step"]].map(([id, label]) =>
       button("view-" + id, view === id, () => setView(id), label)));
     const fill = (select, options, value) => {
       select.replaceChildren(...options.map(([id, label]) => el("option", { value: id }, label)));
@@ -291,13 +291,19 @@
   const track = (series, n) => el("div", { className: "track", "aria-hidden": "true" }, ...series.stages.map((s, i) =>
     el("i", { className: (i < n ? "on" : "") + (i && series.stages[i - 1].zone !== s.zone ? " zone" : "") })));
 
+  // Splits a list of jobs under the game's role names and leaves out empty roles.
+  const byRole = (jobs, className, draw) => el("div", { className: "roles" }, ...Object.entries(ROLES).map(([role, members]) => {
+    const inRole = jobs.filter((job) => job in members);
+    return inRole.length > 0 && el("section", {}, el("h4", {}, role), el("ul", { className }, ...inRole.map(draw)));
+  }));
+
   // Unfinished weapons come first as full cards; finished ones follow as small tiles.
   function renderJobs(series) {
     const jobs = matchingJobs(series, series.stages).filter((j) => passes(cardStatus(series, j)));
     if (!jobs.length) return null;
     const isDone = (j) => Core.done(state, series, j) === series.stages.length;
     const group = (title, list, className) => list.length > 0 && el("section", {},
-      el("h3", {}, title, el("span", {}, String(list.length))), el("ul", { className }, ...list.map((j) => renderCard(series, j))));
+      el("h3", {}, title, el("span", {}, String(list.length))), byRole(list, className, (j) => renderCard(series, j)));
     return el("div", { className: "weapons" }, group("To do", jobs.filter((j) => !isDone(j)), "cards"), group("Complete", jobs.filter(isDone), "cards small"));
   }
 
@@ -352,7 +358,7 @@
       el("div", { className: "step-bar" }, el("div", { className: "cost-list" }, ...(price.length ? ["Each costs", ...price] : ["No materials to hand in"])), bulk),
       ...(special.length ? [el("ul", { className: "special" }, ...special)] : []),
       ...(stage.needsArmour ? [el("p", { className: "hint" }, "These achievements also need the matching five-piece armour set.")] : []),
-      el("ul", { className: "cards small" }, ...jobs.map((job) => renderTile(s, stage, i, job))));
+      byRole(jobs, "cards small", (job) => renderTile(s, stage, i, job)));
     return details;
   }
 
@@ -452,9 +458,10 @@
     el("small", {}, [`${w.step}, for ${plural(w.weapons, "weapon")}.`, w.note].filter(Boolean).join(" ")));
 
   function renderMaterials(page) {
-    const current = page.collection ? -1 : Core.currentStep(state, page.series[0]), oneStep = current >= 0 && !allMaterials;
-    const rows = oneStep ? Core.stepMaterials(state, page.series[0], current) : page.series.flatMap((s) => Core.materials(state, s)), missing = rows.filter((r) => r.missing), covered = rows.filter((r) => !r.missing);
-    const work = page.collection ? [] : Core.stepWork(state, page.series[0], oneStep ? [current] : page.series[0].stages.map((_, i) => i), SOURCES);
+    // By step the short list covers the current step for all jobs. By job it covers each job's own next step.
+    const current = page.collection ? -1 : Core.currentStep(state, page.series[0]), short = current >= 0 && !allMaterials, perJob = !byStep(page);
+    const rows = short ? (perJob ? Core.nextMaterials(state, page.series[0]) : Core.stepMaterials(state, page.series[0], current)) : page.series.flatMap((s) => Core.materials(state, s)), missing = rows.filter((r) => r.missing), covered = rows.filter((r) => !r.missing);
+    const work = page.collection ? [] : Core.stepWork(state, page.series[0], short && !perJob ? [current] : page.series[0].stages.map((_, i) => i), SOURCES, short && perJob ? Core.nextCounts(state, page.series[0]) : undefined);
     const side = Core.sideDrops(rows, DATA.materials, SOURCES), total = Core.totalCosts(rows, work, DATA.materials, SOURCES);
     const row = (r) => {
       const name = DATA.materials[r.id];
@@ -471,7 +478,7 @@
       return el("li", { className: "material" }, details,
         r.missing && r.owned ? el("progress", { max: r.required, value: Math.min(r.owned, r.required), "aria-label": `${name}: ${r.owned} of ${r.required}` }) : "");
     };
-    const scope = () => el("div", { className: "segments" }, ...[[false, "This step"], [true, "Whole series"]].map(([all, label]) => {
+    const scope = () => el("div", { className: "segments" }, ...[[false, perJob ? "Next for each job" : "This step"], [true, "Whole series"]].map(([all, label]) => {
       const b = keyed(el("button", {}, label), "scope-" + all);
       b.setAttribute("aria-pressed", String(allMaterials === all));
       b.onclick = () => { allMaterials = all; render(); };
